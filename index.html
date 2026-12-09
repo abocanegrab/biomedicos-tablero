@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipos biomédicos — resumen ejecutivo (prototipo)</title>
+<meta name="description" content="Prototipo de rediseño del tablero de monitoreo de equipos biomédicos.">
+<meta name="robots" content="noindex">
+
+<!-- De dónde lee los datos. En GitHub Pages: la captura periódica guardada en el
+     repositorio. Alojado junto al servicio real basta con poner "api/estado". -->
+<meta name="fuente-datos" content="data/estado.json">
+<meta name="fuente-historial" content="data/historial.json">
+
+<script>
+  /* aplica el tema elegido antes de pintar (?tema=claro|oscuro también sirve) */
+  try {
+    var t = new URLSearchParams(location.search).get("tema") || localStorage.getItem("tema");
+    if (t === "claro" || t === "oscuro") document.documentElement.dataset.tema = t;
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<header class="barra">
+  <div class="ancho barra-in">
+    <div class="marca">
+      <span class="marca-t">Monitoreo de equipos biomédicos</span>
+      <span class="marca-s">Hospitales priorizados · Diagnóstico por imágenes</span>
+    </div>
+    <div class="barra-der">
+      <span class="fresco" id="fresco"><span class="pulso" id="pulso"></span><span id="fresco-t">Cargando…</span></span>
+      <button class="tema" id="tema" type="button" aria-label="Cambiar entre tema claro y oscuro">Cambiar tema</button>
+      <span class="proto">Prototipo</span>
+    </div>
+  </div>
+</header>
+
+<main class="ancho">
+  <div id="aviso" aria-live="polite"></div>
+
+  <section class="hero" id="hero" aria-labelledby="hero-t">
+    <div>
+      <p class="ceja" id="hero-ceja">Resumen</p>
+      <h1 id="hero-t">Cargando el estado de los hospitales…</h1>
+      <p class="hero-s" id="hero-s"></p>
+    </div>
+    <div class="hero-lado">
+      <p class="ceja">Hospitales según su estado</p>
+      <ul class="estados" id="hero-estados"></ul>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores principales"></section>
+
+  <div class="dos">
+    <section class="tarjeta" aria-labelledby="at-t">
+      <div class="tcab">
+        <h2 id="at-t">Qué requiere atención</h2>
+        <p>Ordenado de lo más urgente a lo informativo.</p>
+      </div>
+      <div id="atencion"></div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="pr-t">
+      <div class="tcab">
+        <h2 id="pr-t">Estudios de hoy por servicio</h2>
+        <p id="pr-sub"></p>
+      </div>
+      <div id="produccion"></div>
+    </section>
+  </div>
+
+  <section class="tarjeta" aria-labelledby="ho-t">
+    <div class="tcab tcab-fila">
+      <div>
+        <h2 id="ho-t">Hospital por hospital</h2>
+        <p>Cada casilla es un servicio. Toque un hospital para ver su detalle.</p>
+      </div>
+      <ul class="leyenda" id="leyenda" aria-label="Significado de los estados"></ul>
+    </div>
+    <div id="matriz"></div>
+  </section>
+
+  <div class="dos">
+    <section class="tarjeta" id="mapa-sec" aria-labelledby="ma-t">
+      <div class="tcab">
+        <h2 id="ma-t">Ubicación</h2>
+        <p>Toque un punto para ver el detalle del hospital.</p>
+      </div>
+      <div id="mapa" class="mapa"></div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="le-t">
+      <div class="tcab">
+        <h2 id="le-t">Cómo leer este tablero</h2>
+      </div>
+      <dl class="glosario">
+        <dt>Estudios de hoy</dt>
+        <dd>Exámenes de imágenes (radiografías, tomografías, etc.) que el hospital ha registrado hoy. Si hay estudios, el servicio está atendiendo.</dd>
+        <dt>Equipo con señal</dt>
+        <dd>El dispositivo de monitoreo instalado en el equipo se está comunicando. Que un equipo no tenga señal <strong>no significa por sí solo que esté malogrado</strong>: puede ser solo un problema de conexión.</dd>
+        <dt>Por verificar</dt>
+        <dd>El servicio no tiene señal <em>y además</em> no registra estudios hoy. Es el caso que conviene confirmar con el hospital.</dd>
+        <dt>Fuera del monitoreo</dt>
+        <dd>El hospital produce estudios con equipos que todavía no están registrados en el sistema de monitoreo.</dd>
+        <dt>Servidor de imágenes (PACS)</dt>
+        <dd>Sistema del hospital donde se guardan los estudios. De ahí se obtiene el conteo de producción.</dd>
+      </dl>
+    </section>
+  </div>
+</main>
+
+<footer class="ancho pie">
+  <p><strong>Prototipo de rediseño.</strong> No es el tablero oficial. Usa los mismos datos que publica el tablero
+  «Torre de Control» del Ministerio de Salud, tomados en capturas periódicas.</p>
+  <p id="pie-fuente"></p>
+</footer>
+
+<dialog id="detalle" aria-labelledby="det-t"></dialog>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
