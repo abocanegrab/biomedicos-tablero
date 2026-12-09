@@ -5,13 +5,16 @@ Prototipo de rediseño del tablero «Torre de Control» de monitoreo de equipos 
 
 ## Qué cambia respecto del tablero actual
 
-- Abre con **una frase** que resume la situación, en lugar de cuatro cifras sin contexto.
+- Sigue siendo un tablero de **una sola pantalla**, sin desplazamiento en escritorio ni en pantallas de sala.
+- Una **línea de situación** dice en una frase cómo están las cosas.
 - Separa dos preguntas que el tablero actual mezcla: *¿se está atendiendo?* (estudios del día)
   y *¿el monitoreo ve los equipos?* (señal). Un equipo «alertado» no es un equipo malogrado.
-- Cruza señal y producción por servicio de cada hospital y lo reduce a cuatro estados:
-  operando, con observación, por verificar y fuera del monitoreo.
-- Lista **qué requiere atención** y qué hacer, de lo más urgente a lo informativo.
-- Se lee en celular, laptop o pantalla grande; tema claro y oscuro.
+- La pieza central es la **matriz hospital × servicio**: estudios de hoy y equipos con señal
+  (un punto por equipo), reducido a cuatro estados: operando, con observación, por verificar
+  y fuera del monitoreo.
+- **Requiere atención**: lista priorizada; al pasar por un asunto se resaltan sus hospitales
+  en la matriz y en el mapa, y al tocarlo se ve qué hacer.
+- Tema oscuro (sala) y claro; se adapta a celular.
 
 ## Cómo obtiene los datos
 

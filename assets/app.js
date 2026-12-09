@@ -20,16 +20,13 @@ const SERVICIO = { RX: "Radiografía", CT: "Tomografía", MR: "Resonancia", US: 
 const ORDEN = ["RX", "CT", "MR", "US", "MG", "XA", "RF", "NM", "PT", "ES", "OP", "OT"];
 const grupoDe = c => GRUPO[c] || "OT";
 
-const NIVEL = {
-  ok:    { txt: "Operando",            peso: 0 },
-  fuera: { txt: "Fuera del monitoreo", peso: 0 },
-  obs:   { txt: "Con observación",     peso: 1 },
-  ver:   { txt: "Por verificar",       peso: 2 },
-};
-const NIVEL_HOSP = { ok: "Operando", obs: "Con observaciones", ver: "Por verificar" };
+const NIVEL = { ok: "Operando", obs: "Con observación", ver: "Por verificar", fuera: "Fuera del monitoreo" };
+const NIVEL_HOSP = { ok: "Operando", obs: "Con observación", ver: "Por verificar" };
+const PESO = { ok: 0, fuera: 0, obs: 1, ver: 2 };
+const ETIQUETA = { ver: "Verificar", obs: "Observación", fuera: "Informativo" };
 
 /* ------------------------------------------------------------------
-   Utilidades de texto
+   Utilidades
 ------------------------------------------------------------------ */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
@@ -54,11 +51,13 @@ const GLIFO = {
   ver:   '<path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4"/>',
   fuera: '<path d="M5.4 8h5.2"/>',
 };
-const ico = n => `<span class="ico i-${n}" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLIFO[n] || GLIFO.fuera}</svg></span>`;
+const svgGlifo = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLIFO[n] || GLIFO.fuera}</svg>`;
+const ico = n => `<span class="ico i-${n}" aria-hidden="true">${svgGlifo(n)}</span>`;
+/* puntitos: uno por equipo, lleno si tiene señal */
+const puntitos = (con, total) => `<span class="pp" aria-hidden="true">${
+  Array.from({ length: total }, (_, k) => `<i${k < con ? ' class="on"' : ""}></i>`).join("")}</span>`;
 
-/* ------------------------------------------------------------------
-   Fechas (siempre en hora de Lima)
------------------------------------------------------------------- */
+/* fechas, siempre en hora de Lima */
 const aFecha = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
 const hora = d => d.toLocaleTimeString("es-PE", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false });
 const diaLargo = d => d.toLocaleDateString("es-PE", { timeZone: ZONA, weekday: "long", day: "numeric", month: "long" });
@@ -95,14 +94,27 @@ function fraseServicio(c) {
   const eq = pl(c.equipos, "equipo", "equipos");
   const est = pl(c.estudios, "estudio", "estudios");
   switch (c.motivo) {
-    case "ok":      return `Operando con normalidad: ${est} hoy y ${c.equipos === 1 ? "su equipo envía señal" : `sus ${num(c.equipos)} equipos envían señal`}.`;
-    case "parcial": return `Está atendiendo (${est} hoy), pero solo ${num(c.senal)} de ${eq} ${c.senal === 1 ? "envía" : "envían"} señal.`;
-    case "ciego":   return `Está atendiendo (${est} hoy), pero ${c.equipos === 1 ? "su equipo no envía" : `ninguno de sus ${num(c.equipos)} equipos envía`} señal. El problema es de conexión del monitoreo, no del servicio.`;
-    case "sinuso":  return `${c.senal === c.equipos ? "Sus equipos tienen señal" : `${num(c.senal)} de ${eq} con señal`}, pero no registra estudios hoy.`;
-    case "apagado": return `Sin señal (${eq}) y sin estudios hoy. Conviene confirmar si el servicio está detenido o si el equipo aún no está conectado al monitoreo.`;
+    case "ok":      return `${est} hoy y ${c.equipos === 1 ? "su equipo envía señal" : `sus ${num(c.equipos)} equipos envían señal`}.`;
+    case "parcial": return `Atiende (${est} hoy), pero solo ${num(c.senal)} de ${eq} ${c.senal === 1 ? "envía" : "envían"} señal.`;
+    case "ciego":   return `Atiende (${est} hoy), pero ${c.equipos === 1 ? "su equipo no envía" : `ninguno de sus ${num(c.equipos)} equipos envía`} señal. Falla la conexión del monitoreo, no el servicio.`;
+    case "sinuso":  return `${num(c.senal)} de ${eq} con señal, pero sin estudios hoy.`;
+    case "apagado": return `Sin señal (${eq}) y sin estudios hoy. Confirmar si el servicio está detenido o si el equipo aún no está conectado al monitoreo.`;
     case "fuera":   return `${est} hoy, hechos con equipos que no están registrados en el monitoreo.`;
     default:        return "";
   }
+}
+
+function motivoHospital(h) {
+  if (!h.pacs) return "Sin comunicación con su servidor de imágenes (PACS)";
+  if (h.estudios === 0) return "No registra estudios hoy";
+  const ver = h.servicios.filter(c => c.nivel === "ver");
+  if (ver.length) return `Por verificar: ${listar(ver.map(c => c.nombre.toLowerCase()))}`;
+  const sinSenal = h.equipos - h.senal;
+  if (h.nivel === "obs") {
+    if (sinSenal > 0) return `Atiende; ${pl(sinSenal, "equipo sin señal", "equipos sin señal")}`;
+    return `Atiende; ${listar(h.servicios.filter(c => c.motivo === "sinuso").map(c => c.nombre.toLowerCase()))} sin estudios hoy`;
+  }
+  return "Atiende y todos sus equipos monitoreados envían señal";
 }
 
 function construir(d) {
@@ -130,19 +142,19 @@ function construir(d) {
   }
 
   for (const h of hosp) {
-    for (const c of h.mapa.values()) {
+    for (const c of [...h.mapa.values()]) {
       const e = evaluar(c, hayDesglose);
       if (!e) { h.mapa.delete(c.g); continue; }
       Object.assign(c, e, { hosp: h });
       c.frase = fraseServicio(c);
     }
     h.servicios = ORDEN.map(g => h.mapa.get(g)).filter(Boolean);
-    const peor = Math.max(0, ...h.servicios.map(c => NIVEL[c.nivel].peso));
+    const peor = Math.max(0, ...h.servicios.map(c => PESO[c.nivel]));
     h.nivel = (!h.pacs || h.estudios === 0 || peor === 2) ? "ver" : peor === 1 ? "obs" : "ok";
     h.motivo = motivoHospital(h);
   }
 
-  // totales por servicio (para el gráfico de producción)
+  // totales por servicio
   const servicios = new Map();
   const tot = g => {
     if (!servicios.has(g)) servicios.set(g, { g, nombre: SERVICIO[g] || g, equipos: 0, senal: 0, estudios: 0 });
@@ -155,7 +167,7 @@ function construir(d) {
   const porVerificar = celdas.filter(c => c.nivel === "ver");
   const m = {
     fecha: aFecha(d.actualizado), aviso: d.aviso, hayDesglose,
-    hosp: [...hosp].sort((a, b) => NIVEL_PESO[b.nivel] - NIVEL_PESO[a.nivel] || b.estudios - a.estudios),
+    hosp: [...hosp].sort((a, b) => PESO[b.nivel] - PESO[a.nivel] || b.estudios - a.estudios),
     porId, celdas, porVerificar,
     columnas: ORDEN.filter(g => hosp.some(h => h.mapa.has(g))),
     servicios: [...servicios.values()].sort((a, b) => b.estudios - a.estudios || b.equipos - a.equipos),
@@ -167,163 +179,55 @@ function construir(d) {
     estudios: hosp.reduce((s, h) => s + h.estudios, 0),
     imagenes: hosp.reduce((s, h) => s + h.imagenes, 0),
     hospVerificar: new Set(porVerificar.map(c => c.hosp.id)).size,
+    cuenta: { ver: 0, obs: 0, ok: 0 },
   };
+  for (const h of hosp) m.cuenta[h.nivel]++;
   m.pctSenal = m.equipos ? Math.round(m.senal / m.equipos * 100) : 0;
   m.tono = (m.atendiendo < m.nHosp || m.sinPacs.length) ? "ver"
          : (m.porVerificar.length || m.pctSenal < 80) ? "obs" : "ok";
+  m.asuntos = asuntosDe(m);
   return m;
 }
-const NIVEL_PESO = { ok: 0, obs: 1, ver: 2 };
 
-function motivoHospital(h) {
-  if (!h.pacs) return "Sin comunicación con su servidor de imágenes (PACS)";
-  if (h.estudios === 0) return "No registra estudios hoy";
-  const ver = h.servicios.filter(c => c.nivel === "ver");
-  if (ver.length) return `Por verificar: ${listar(ver.map(c => c.nombre.toLowerCase()))}`;
-  const sinSenal = h.equipos - h.senal;
-  if (h.nivel === "obs") {
-    if (sinSenal > 0) return `Atiende; ${pl(sinSenal, "equipo sin señal", "equipos sin señal")}`;
-    const quieto = h.servicios.filter(c => c.motivo === "sinuso");
-    return `Atiende; ${listar(quieto.map(c => c.nombre.toLowerCase()))} sin estudios hoy`;
-  }
-  return "Atiende y todos sus equipos monitoreados envían señal";
-}
+/* Lo que requiere atención, de lo más urgente a lo informativo. */
+function asuntosDe(m) {
+  const as = [];
+  const ids = hs => [...new Set(hs.map(h => h.id))];
 
-/* ------------------------------------------------------------------
-   Pintado
------------------------------------------------------------------- */
-let M = null;          // modelo vigente
-let HIST = [];         // capturas anteriores (para la tendencia del día)
-
-function pintarFrescura() {
-  if (!M) return;
-  const edadMin = (Date.now() - M.fecha.getTime()) / 60000;
-  const viejo = edadMin > VIGENCIA_MIN;
-  const mismoDia = diaClave(M.fecha) === diaClave(new Date());
-  $("#fresco-t").textContent = mismoDia
-    ? `Datos de las ${hora(M.fecha)} · ${haceCuanto(M.fecha)}`
-    : `Datos del ${diaLargo(M.fecha)}, ${hora(M.fecha)}`;
-  $("#pulso").className = "pulso" + (viejo ? " viejo" : "");
-
-  const avisos = [];
-  if (M.aviso) avisos.push(esc(M.aviso));
-  if (viejo) avisos.push(`<strong>Estos datos no son de este momento:</strong> corresponden al ${esc(diaLargo(M.fecha))} a las ${esc(hora(M.fecha))} (${esc(haceCuanto(M.fecha))}). Donde dice «hoy», léase ese día.`);
-  $("#aviso").innerHTML = avisos.map(a => `<div class="aviso">${a}</div>`).join("");
-}
-
-function pintarHero(m) {
-  const a = m.atendiendo === m.nHosp
-    ? `Los ${num(m.nHosp)} hospitales están atendiendo`
-    : `${num(m.atendiendo)} de ${num(m.nHosp)} hospitales están atendiendo`;
-  const b = m.pctSenal < 80
-    ? `, pero el monitoreo solo recibe señal de ${num(m.senal)} de sus ${num(m.equipos)} equipos.`
-    : ` y ${num(m.senal)} de sus ${num(m.equipos)} equipos envían señal.`;
-  $("#hero").dataset.tono = m.tono;
-  $("#hero-ceja").textContent = `Resumen · ${diaLargo(m.fecha)}, ${hora(m.fecha)}`;
-  $("#hero-t").textContent = a + b;
-
-  const partes = [`Hoy van <strong>${pl(m.estudios, "estudio", "estudios")} de imágenes</strong>.`];
-  if (m.sinPacs.length) {
-    partes.push(`<strong>${esc(listar(m.sinPacs.map(h => h.corto)))}</strong> no ${m.sinPacs.length === 1 ? "responde" : "responden"} desde su servidor de imágenes.`);
-  }
-  partes.push(m.porVerificar.length
-    ? `<strong>${pl(m.porVerificar.length, "servicio necesita", "servicios necesitan")} verificación</strong> en ${pl(m.hospVerificar, "hospital", "hospitales")}: no tienen señal ni estudios hoy.`
-    : "Ningún servicio monitoreado está sin señal y sin estudios.");
-  $("#hero-s").innerHTML = partes.join(" ");
-
-  // los hospitales repartidos por estado, de lo más urgente a lo que está bien
-  $("#hero-estados").innerHTML = ["ver", "obs", "ok"].map(n => {
-    const k = m.hosp.filter(h => h.nivel === n).length;
-    return `<li${k ? "" : ' class="cero"'}>${ico(n)}<b>${num(k)}</b><span>${NIVEL_HOSP[n].toLowerCase()}</span></li>`;
-  }).join("");
-}
-
-function chispa(clave, etiqueta) {
-  const dia = diaClave(M.fecha);
-  const pts = HIST.filter(p => diaClave(p.fecha) === dia && Number.isFinite(p[clave]));
-  if (pts.length < 3) return "";
-  const W = 120, H = 28, P = 4;
-  const vs = pts.map(p => p[clave]), min = Math.min(...vs), max = Math.max(...vs);
-  const t0 = pts[0].fecha.getTime(), t1 = pts.at(-1).fecha.getTime();
-  const x = p => P + (W - 2 * P) * (t1 === t0 ? 1 : (p.fecha.getTime() - t0) / (t1 - t0));
-  const y = v => (max === min ? H / 2 : H - P - (H - 2 * P) * (v - min) / (max - min));
-  const linea = pts.map(p => `${x(p).toFixed(1)},${y(p[clave]).toFixed(1)}`).join(" ");
-  const u = pts.at(-1);
-  const tip = `${etiqueta} hoy: de ${num(pts[0][clave])} (${hora(pts[0].fecha)}) a ${num(u[clave])} (${hora(u.fecha)}). Mínimo ${num(min)}, máximo ${num(max)}.`;
-  return `<div class="chispa" tabindex="0" data-tip="${esc(tip)}">
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tip)}">
-      <polyline points="${linea}" fill="none" stroke="var(--linea-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${x(u).toFixed(1)}" cy="${y(u[clave]).toFixed(1)}" r="4" fill="var(--serie)" stroke="var(--sup)" stroke-width="2"/>
-    </svg><span>desde las ${esc(hora(pts[0].fecha))}</span></div>`;
-}
-
-function pintarKpis(m) {
-  const colorSenal = m.pctSenal >= 80 ? "var(--ok)" : m.pctSenal >= 50 ? "var(--obs)" : "var(--ver)";
-  const nivelSenal = m.pctSenal >= 80 ? "ok" : m.pctSenal >= 50 ? "obs" : "ver";
-  const todos = m.atendiendo === m.nHosp;
-  const nVer = m.porVerificar.length;
-  $("#kpis").innerHTML = `
-    <article class="kpi">
-      <div class="kpi-r">Hospitales atendiendo</div>
-      <div class="kpi-v">${num(m.atendiendo)} <small>de ${num(m.nHosp)}</small></div>
-      <div class="kpi-n">${ico(todos ? "ok" : "ver")}<span>${todos ? "Todos registran estudios hoy" : `${pl(m.nHosp - m.atendiendo, "hospital", "hospitales")} sin estudios hoy`}</span></div>
-    </article>
-    <article class="kpi">
-      <div class="kpi-r">Estudios realizados hoy</div>
-      <div class="kpi-v">${num(m.estudios)}</div>
-      <div class="kpi-n">${num(m.imagenes)} imágenes generadas</div>
-      <div class="kpi-pie">${chispa("est", "Estudios")}</div>
-    </article>
-    <article class="kpi">
-      <div class="kpi-r">Equipos con señal</div>
-      <div class="kpi-v">${num(m.senal)} <small>de ${num(m.equipos)}</small></div>
-      <div class="kpi-n">${ico(nivelSenal)}<span>${num(m.pctSenal)}% · ${pl(m.equipos - m.senal, "equipo", "equipos")} sin señal</span></div>
-      <div class="kpi-pie"><div class="medidor" style="--m:${colorSenal}" role="img" aria-label="${num(m.pctSenal)}% de equipos con señal"><i style="width:${m.pctSenal}%"></i></div>${chispa("op", "Equipos con señal")}</div>
-    </article>
-    <article class="kpi">
-      <div class="kpi-r">Servicios por verificar</div>
-      <div class="kpi-v">${num(nVer)}</div>
-      <div class="kpi-n">${ico(nVer ? "ver" : "ok")}<span>${nVer ? `Sin señal ni estudios hoy, en ${pl(m.hospVerificar, "hospital", "hospitales")}` : "Ninguno sin señal y sin estudios"}</span></div>
-    </article>`;
-}
-
-const pildoras = hs => `<div class="pildoras">${hs.map(h =>
-  `<button class="pildora" type="button" data-id="${esc(h.id)}">${esc(h.corto)}</button>`).join("")}</div>`;
-const itemsDe = (cs, texto) => `<ul class="items">${cs.map(c =>
-  `<li><span>${esc(c.nombre)} · <button class="enlace" type="button" data-id="${esc(c.hosp.id)}">${esc(c.hosp.corto)}</button></span><span>${esc(texto(c))}</span></li>`).join("")}</ul>`;
-
-function gruposDeAtencion(m) {
-  const gs = [];
-
-  if (m.sinPacs.length) gs.push({
-    nivel: "ver",
+  if (m.sinPacs.length) as.push({
+    nivel: "ver", corto: "Servidor de imágenes sin comunicación", sub: listar(m.sinPacs.map(h => h.corto)),
+    n: num(m.sinPacs.length), unidad: m.sinPacs.length === 1 ? "hospital" : "hospitales",
     titulo: `${pl(m.sinPacs.length, "hospital", "hospitales")} sin comunicación con su servidor de imágenes`,
-    cuerpo: `<p>No se puede confirmar su producción en este momento; sus cifras pueden estar desactualizadas.</p>${pildoras(m.sinPacs)}`,
-    hacer: "Coordinar con el soporte informático del hospital.",
+    texto: "No se puede confirmar su producción en este momento; sus cifras pueden estar desactualizadas.",
+    hosp: m.sinPacs, ids: ids(m.sinPacs), hacer: "Coordinar con el soporte informático del hospital.",
   });
 
   const sinProd = m.hosp.filter(h => h.estudios === 0 && h.pacs);
-  if (sinProd.length) gs.push({
-    nivel: "ver",
+  if (sinProd.length) as.push({
+    nivel: "ver", corto: "Sin estudios registrados hoy", sub: listar(sinProd.map(h => h.corto)),
+    n: num(sinProd.length), unidad: sinProd.length === 1 ? "hospital" : "hospitales",
     titulo: `${pl(sinProd.length, "hospital no registra", "hospitales no registran")} estudios hoy`,
-    cuerpo: pildoras(sinProd),
-    hacer: "Confirmar con el hospital si el servicio de imágenes está atendiendo.",
+    texto: "Su servidor de imágenes responde, pero no ha registrado ningún estudio en el día.",
+    hosp: sinProd, ids: ids(sinProd), hacer: "Confirmar con el hospital si el servicio de imágenes está atendiendo.",
   });
 
-  // servicios sin señal y sin estudios, agrupados por tipo de servicio
+  // servicios sin señal y sin estudios, agrupados por tipo; primero el que afecta a más hospitales
   const porServicio = m.columnas.map(g => m.porVerificar.filter(c => c.g === g))
     .filter(cs => cs.length).sort((a, b) => b.length - a.length);
   for (const cs of porServicio) {
-    const g = cs[0].g;
-    const conServicio = m.celdas.filter(c => c.g === g && c.equipos > 0);
+    const conServicio = m.celdas.filter(c => c.g === cs[0].g && c.equipos > 0);
     const general = cs.length >= 2 && cs.length === conServicio.length;
     const eq = cs.reduce((s, c) => s + c.equipos, 0);
-    gs.push({
-      nivel: "ver",
+    const hs = cs.map(c => c.hosp);
+    as.push({
+      nivel: "ver", corto: `${cs[0].nombre}: sin señal ni estudios hoy`,
+      sub: general ? "En todos los hospitales que lo tienen · posible integración pendiente" : listar(hs.map(h => h.corto)),
+      n: num(cs.length), unidad: cs.length === 1 ? "hospital" : "hospitales",
       titulo: `${cs[0].nombre}: sin señal ni estudios hoy en ${pl(cs.length, "hospital", "hospitales")}`,
-      cuerpo: `<p>${pl(eq, "equipo", "equipos")} en total.${general
+      texto: `${pl(eq, "equipo", "equipos")} en total.${general
         ? " Ocurre en <strong>todos</strong> los hospitales que tienen este servicio. Cuando pasa en todos a la vez, lo más probable es que estos equipos aún no estén conectados al monitoreo, más que una falla simultánea."
-        : ""}</p>${pildoras(cs.map(c => c.hosp))}`,
+        : ""}`,
+      hosp: hs, ids: ids(hs),
       hacer: general
         ? "Confirmar con el equipo técnico si estos equipos ya fueron integrados al monitoreo."
         : "Confirmar con el hospital si el servicio está atendiendo.",
@@ -332,153 +236,325 @@ function gruposDeAtencion(m) {
 
   const ciegos = m.celdas.filter(c => c.motivo === "ciego" || c.motivo === "parcial")
     .sort((a, b) => (a.senal / a.equipos) - (b.senal / b.equipos) || b.estudios - a.estudios);
-  if (ciegos.length) gs.push({
-    nivel: "obs",
+  if (ciegos.length) as.push({
+    nivel: "obs", corto: "Atienden, pero con equipos sin señal", sub: "El servicio funciona; falla la conexión del monitoreo",
+    n: num(ciegos.length), unidad: ciegos.length === 1 ? "servicio" : "servicios",
     titulo: `${pl(ciegos.length, "servicio atiende", "servicios atienden")}, pero con equipos sin señal`,
-    cuerpo: `<p>El servicio no está interrumpido: hay estudios hoy. Lo que falla es la comunicación del dispositivo de monitoreo.</p>${
-      itemsDe(ciegos, c => `${num(c.senal)} de ${num(c.equipos)} con señal${m.hayDesglose ? ` · ${num(c.estudios)} est.` : ""}`)}`,
-    hacer: "Revisar la conexión de los dispositivos de monitoreo.",
+    texto: "El servicio no está interrumpido: hay estudios hoy. Lo que falla es la comunicación del dispositivo de monitoreo.",
+    items: ciegos.map(c => ({ c, txt: `${num(c.senal)} de ${num(c.equipos)} con señal${m.hayDesglose ? ` · ${pl(c.estudios, "estudio", "estudios")}` : ""}` })),
+    ids: ids(ciegos.map(c => c.hosp)), hacer: "Revisar la conexión de los dispositivos de monitoreo.",
   });
 
   const quietos = m.celdas.filter(c => c.motivo === "sinuso");
-  if (quietos.length) gs.push({
-    nivel: "obs",
+  if (quietos.length) as.push({
+    nivel: "obs", corto: "Con señal, pero sin estudios hoy", sub: listar(quietos.map(c => `${c.nombre} en ${c.hosp.corto}`)),
+    n: num(quietos.length), unidad: quietos.length === 1 ? "servicio" : "servicios",
     titulo: `${pl(quietos.length, "servicio tiene", "servicios tienen")} señal, pero ningún estudio hoy`,
-    cuerpo: itemsDe(quietos, c => `${num(c.senal)} de ${num(c.equipos)} con señal · 0 est.`),
-    hacer: "Consultar si el servicio tuvo atención programada hoy.",
+    texto: "El equipo está encendido y comunicando, pero no ha registrado estudios en el día.",
+    items: quietos.map(c => ({ c, txt: `${num(c.senal)} de ${num(c.equipos)} con señal · 0 estudios` })),
+    ids: ids(quietos.map(c => c.hosp)), hacer: "Consultar si el servicio tuvo atención programada hoy.",
   });
 
   const fuera = m.celdas.filter(c => c.motivo === "fuera").sort((a, b) => b.estudios - a.estudios);
   if (fuera.length) {
     const est = fuera.reduce((s, c) => s + c.estudios, 0);
     const pct = m.estudios ? Math.round(est / m.estudios * 100) : 0;
-    gs.push({
-      nivel: "fuera",
+    as.push({
+      nivel: "fuera", corto: "Estudios con equipos fuera del monitoreo", sub: `${pl(est, "estudio", "estudios")} · no se conoce el estado de esos equipos`,
+      n: `${pct}%`, unidad: "de los estudios",
       titulo: `${pl(est, "estudio", "estudios")} de hoy (${pct}%) se hicieron con equipos que no están en el monitoreo`,
-      cuerpo: `<p>Estos servicios producen, pero sus equipos no figuran en el inventario monitoreado, así que no se puede saber su estado.</p>${
-        itemsDe(fuera, c => `${num(c.estudios)} est.`)}`,
-      hacer: "Evaluar la incorporación de estos equipos al monitoreo.",
+      texto: "Estos servicios producen, pero sus equipos no figuran en el inventario monitoreado, así que no se puede saber su estado.",
+      items: fuera.map(c => ({ c, txt: pl(c.estudios, "estudio", "estudios") })),
+      ids: ids(fuera.map(c => c.hosp)), hacer: "Evaluar la incorporación de estos equipos al monitoreo.",
     });
   }
-  return gs;
+  return as;
+}
+
+/* ------------------------------------------------------------------
+   Pintado
+------------------------------------------------------------------ */
+let M = null;          // modelo vigente
+let HIST = [];         // capturas anteriores (evolución del día)
+
+function pintarFrescura() {
+  $("#reloj").textContent = hora(new Date());
+  if (!M) return;
+  const viejo = (Date.now() - M.fecha.getTime()) / 60000 > VIGENCIA_MIN;
+  const mismoDia = diaClave(M.fecha) === diaClave(new Date());
+  $("#fresco-t").textContent = mismoDia
+    ? `Datos de las ${hora(M.fecha)} · ${haceCuanto(M.fecha)}`
+    : `Datos del ${diaLargo(M.fecha)}, ${hora(M.fecha)}`;
+  $("#pulso").className = "pulso" + (viejo ? " viejo" : "");
+
+  const avisos = [];
+  if (M.aviso) avisos.push(esc(M.aviso));
+  if (viejo) avisos.push(`<b>Estos datos no son de este momento:</b> corresponden al ${esc(diaLargo(M.fecha))} a las ${esc(hora(M.fecha))} (${esc(haceCuanto(M.fecha))}). Donde dice «hoy», léase ese día.`);
+  $("#aviso").innerHTML = avisos.map(a => `<div class="aviso">${a}</div>`).join("");
+}
+
+function pintarSituacion(m) {
+  const a = m.atendiendo === m.nHosp
+    ? `Los ${num(m.nHosp)} hospitales están atendiendo`
+    : `${num(m.atendiendo)} de ${num(m.nHosp)} hospitales están atendiendo`;
+  const b = m.pctSenal < 80
+    ? `, pero el monitoreo solo ve ${num(m.senal)} de sus ${num(m.equipos)} equipos`
+    : ` y el monitoreo ve ${num(m.senal)} de sus ${num(m.equipos)} equipos`;
+  const extra = [];
+  if (m.sinPacs.length) extra.push(`${esc(listar(m.sinPacs.map(h => h.corto)))} sin comunicación con su servidor de imágenes`);
+  extra.push(m.porVerificar.length
+    ? `${pl(m.porVerificar.length, "servicio", "servicios")} por verificar en ${pl(m.hospVerificar, "hospital", "hospitales")}`
+    : "ningún servicio por verificar");
+  $("#sit").dataset.tono = m.tono;
+  $("#sit").innerHTML = `${ico(m.tono)}<span><b>${esc(a)}</b>${esc(b)}${extra.map(x => `<span class="sep"> · </span>${x}`).join("")}</span>`;
+  $("#sub-t").textContent = `Ministerio de Salud · ${pl(m.nHosp, "hospital priorizado", "hospitales priorizados")} · Diagnóstico por imágenes`;
+}
+
+const delDia = () => {
+  const dia = diaClave(M.fecha);
+  return HIST.filter(p => diaClave(p.fecha) === dia);
+};
+
+function chispa(clave, etiqueta) {
+  const pts = delDia().filter(p => Number.isFinite(p[clave]));
+  if (pts.length < 3) return "";
+  const W = 104, H = 32, P = 4;
+  const vs = pts.map(p => p[clave]), min = Math.min(...vs), max = Math.max(...vs);
+  const t0 = pts[0].fecha.getTime(), t1 = pts.at(-1).fecha.getTime();
+  const x = p => P + (W - 2 * P) * (t1 === t0 ? 1 : (p.fecha.getTime() - t0) / (t1 - t0));
+  const y = v => (max === min ? H / 2 : H - P - (H - 2 * P) * (v - min) / (max - min));
+  const u = pts.at(-1);
+  const tip = `${etiqueta} hoy: de ${num(pts[0][clave])} (${hora(pts[0].fecha)}) a ${num(u[clave])} (${hora(u.fecha)}).`;
+  return `<svg class="chispa" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">
+    <polyline points="${pts.map(p => `${x(p).toFixed(1)},${y(p[clave]).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--tinta-3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(u).toFixed(1)}" cy="${y(u[clave]).toFixed(1)}" r="4" fill="var(--serie)" stroke="var(--panel)" stroke-width="2"/></svg>`;
+}
+
+function pintarKpis(m) {
+  const nivelSenal = m.pctSenal >= 80 ? "ok" : m.pctSenal >= 50 ? "obs" : "ver";
+  const todos = m.atendiendo === m.nHosp;
+  const nVer = m.porVerificar.length;
+  const seg = ["ver", "obs", "ok"].filter(n => m.cuenta[n]);
+  $("#kpis").innerHTML = `
+    <div class="kpi estado">
+      <div class="k-r">Estado de los ${num(m.nHosp)} hospitales</div>
+      <div class="seg" role="img" aria-label="${esc(seg.map(n => `${m.cuenta[n]} ${NIVEL_HOSP[n].toLowerCase()}`).join(", "))}">
+        ${seg.map(n => `<span class="s-${n}" style="flex:${m.cuenta[n]}">${num(m.cuenta[n])}</span>`).join("")}
+      </div>
+      <ul class="seg-l">${seg.map(n => `<li>${ico(n)} ${NIVEL_HOSP[n]}</li>`).join("")}</ul>
+    </div>
+    <div class="kpi">
+      <div class="k-r">Hospitales atendiendo</div>
+      <div class="k-v">${num(m.atendiendo)}<small>de ${num(m.nHosp)}</small></div><div class="k-x"></div>
+      <div class="k-n">${ico(todos ? "ok" : "ver")}<span>${todos ? "Todos registran estudios hoy" : `${pl(m.nHosp - m.atendiendo, "hospital", "hospitales")} sin estudios hoy`}</span></div>
+    </div>
+    <div class="kpi">
+      <div class="k-r">Estudios hoy</div>
+      <div class="k-v">${num(m.estudios)}</div><div class="k-x">${chispa("est", "Estudios")}</div>
+      <div class="k-n"><span>${num(m.imagenes)} imágenes generadas</span></div>
+    </div>
+    <div class="kpi">
+      <div class="k-r">Equipos con señal</div>
+      <div class="k-v">${num(m.senal)}<small>de ${num(m.equipos)}</small></div>
+      <div class="k-x"><div class="medidor" style="--m:var(--${nivelSenal})" role="img" aria-label="${num(m.pctSenal)}% de equipos con señal"><i style="width:${m.pctSenal}%"></i></div></div>
+      <div class="k-n">${ico(nivelSenal)}<span>${num(m.pctSenal)}% · ${pl(m.equipos - m.senal, "equipo", "equipos")} sin señal</span></div>
+    </div>
+    <div class="kpi">
+      <div class="k-r">Servicios por verificar</div>
+      <div class="k-v">${num(nVer)}</div><div class="k-x"></div>
+      <div class="k-n">${ico(nVer ? "ver" : "ok")}<span>${nVer ? `Sin señal ni estudios · ${pl(m.hospVerificar, "hospital", "hospitales")}` : "Ninguno sin señal y sin estudios"}</span></div>
+    </div>`;
+}
+
+function htmlCelda(c, m) {
+  const principal = m.hayDesglose ? num(c.estudios) : "·";
+  const menor = c.motivo === "fuera" ? "<small>sin monit.</small>" : puntitos(c.senal, c.equipos);
+  const tip = `${c.nombre} · ${NIVEL[c.nivel]}. ${c.frase}`;
+  return `<span class="cel c-${c.nivel}" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${ico(c.nivel)}<span><b>${principal}</b>${menor}</span></span>`;
+}
+
+function pintarMatriz(m) {
+  const max = Math.max(1, ...m.hosp.map(h => h.estudios));
+  $("#matriz").innerHTML = `<table class="mx" id="mx">
+    <thead><tr><th scope="col">Hospital</th>${m.columnas.map(g => `<th scope="col">${esc(SERVICIO[g])}</th>`).join("")}
+      <th scope="col" class="num">Con señal</th><th scope="col" class="num">Estudios</th></tr></thead>
+    <tbody>${m.hosp.map(h => {
+      const pct = h.equipos ? h.senal / h.equipos * 100 : 0;
+      const nv = pct >= 80 ? "ok" : pct >= 50 ? "obs" : "ver";
+      return `<tr data-id="${esc(h.id)}">
+      <th scope="row"><button class="hosp" type="button" data-id="${esc(h.id)}" data-tip="${esc(`${h.nombre} · ${NIVEL_HOSP[h.nivel]}. ${h.motivo}.`)}" aria-label="${esc(`${h.nombre}: ${NIVEL_HOSP[h.nivel]}. Ver detalle`)}">${ico(h.nivel)}<span>${esc(h.corto)}</span></button></th>
+      ${m.columnas.map(g => {
+        const c = h.mapa.get(g);
+        return c ? `<td>${htmlCelda(c, m)}</td>` : `<td><span class="nada" aria-label="No aplica">–</span></td>`;
+      }).join("")}
+      <td class="num"><span class="senal">${num(h.senal)}/${num(h.equipos)}<span class="medidor" style="--m:var(--${nv})"><i style="width:${pct.toFixed(0)}%"></i></span></span></td>
+      <td class="num est"><b>${num(h.estudios)}</b><i style="width:${(h.estudios / max * 100).toFixed(0)}%"></i></td>
+    </tr>`; }).join("")}</tbody></table>`;
 }
 
 function pintarAtencion(m) {
-  const gs = gruposDeAtencion(m);
-  const abiertos = new Set([...document.querySelectorAll("#atencion details[open]")].map(d => d.dataset.k));
-  const primera = !document.querySelector("#atencion details");
-  $("#atencion").innerHTML = gs.length ? gs.map((g, i) => {
-    const k = g.titulo.replace(/\d+/g, "#");
-    const abierto = primera ? i === 0 : abiertos.has(k);
-    return `<details class="grupo" data-k="${esc(k)}"${abierto ? " open" : ""}>
-      <summary>${ico(g.nivel)}<span class="grupo-t">${esc(g.titulo)}</span></summary>
-      <div class="grupo-c">${g.cuerpo}<p class="hacer"><b>Qué hacer:</b> ${esc(g.hacer)}</p></div>
-    </details>`;
-  }).join("") : `<div class="vacio">${ico("ok")} Sin novedades: todos los servicios monitoreados tienen señal y producción.</div>`;
+  const as = m.asuntos;
+  $("#al-n").textContent = as.length ? pl(as.length, "asunto", "asuntos") : "";
+  $("#atencion").innerHTML = as.length ? as.map((a, i) =>
+    `<button class="al" type="button" data-asunto="${i}" aria-label="${esc(`${ETIQUETA[a.nivel]}: ${a.titulo}. Ver detalle`)}">
+      ${ico(a.nivel)}<span class="al-t">${esc(a.corto)}</span><span class="al-m">${esc(a.n)}<small>${esc(a.unidad)}</small></span>
+      <span class="al-s">${esc(a.sub)}</span>
+    </button>`).join("")
+    : `<div class="vacio">${ico("ok")} Sin novedades: todos los servicios monitoreados tienen señal y producción.</div>`;
 }
 
 function pintarProduccion(m) {
   const filas = m.servicios.filter(s => s.estudios > 0 || s.equipos > 0);
   const max = Math.max(1, ...filas.map(s => s.estudios));
-  $("#pr-sub").textContent = `${pl(m.estudios, "estudio", "estudios")} en total · ${num(m.imagenes)} imágenes`;
-  $("#produccion").innerHTML = `<div class="barras">${filas.map(s => {
-    const nota = s.equipos
-      ? `${num(s.senal)} de ${pl(s.equipos, "equipo monitoreado", "equipos monitoreados")} con señal`
-      : "Sin equipos en el monitoreo";
-    const tip = `${s.nombre}: ${pl(s.estudios, "estudio", "estudios")} hoy. ${nota}.`;
-    return `<div class="fila-b" tabindex="0" data-tip="${esc(tip)}">
-      <span class="nom">${esc(s.nombre)}</span>
-      <span class="pista"><i style="width:${(s.estudios / max * 82).toFixed(1)}%"></i><b>${num(s.estudios)}</b></span>
-      <span class="nota">${esc(nota)}</span>
+  $("#pr-n").textContent = `${pl(m.estudios, "estudio", "estudios")} · ${num(m.imagenes)} imágenes`;
+  $("#produccion").innerHTML = filas.map(s => {
+    const nota = s.equipos ? `${num(s.senal)} de ${num(s.equipos)} eq. con señal` : "sin equipos en monitoreo";
+    const tip = `${s.nombre}: ${pl(s.estudios, "estudio", "estudios")} hoy. ${s.equipos ? `${num(s.senal)} de ${pl(s.equipos, "equipo", "equipos")} con señal` : "Sin equipos en el monitoreo"}.`;
+    return `<div class="pr" tabindex="0" data-tip="${esc(tip)}">
+      <span class="pr-n">${esc(s.nombre)}<small>${esc(nota)}</small></span>
+      <span class="pr-b"><i style="width:${(s.estudios / max * 100).toFixed(1)}%"></i></span>
+      <span class="pr-v">${num(s.estudios)}</span>
     </div>`;
-  }).join("")}</div>`;
+  }).join("");
 }
 
-function htmlCelda(c, m) {
-  const principal = c.motivo === "apagado" ? "Sin estudios"
-                  : m.hayDesglose ? `${num(c.estudios)} est.` : NIVEL[c.nivel].txt;
-  const menor = c.motivo === "fuera" ? "sin monitoreo" : `${num(c.senal)} de ${num(c.equipos)} con señal`;
-  return `<span class="celda c-${c.nivel}" tabindex="0" data-tip="${esc(`${c.nombre} — ${NIVEL[c.nivel].txt}. ${c.frase}`)}">${ico(c.nivel)}<span><b>${esc(principal)}</b><small>${esc(menor)}</small></span></span>`;
-}
-
-function pintarMatriz(m) {
-  $("#leyenda").innerHTML = ["ok", "obs", "ver", "fuera"].map(n => `<li>${ico(n)} ${NIVEL[n].txt}</li>`).join("");
-  const max = Math.max(1, ...m.hosp.map(h => h.estudios));
-  $("#matriz").innerHTML = `<table class="matriz">
-    <thead><tr><th scope="col">Hospital</th>${m.columnas.map(g => `<th scope="col">${esc(SERVICIO[g])}</th>`).join("")}<th scope="col" class="num">Estudios hoy</th></tr></thead>
-    <tbody>${m.hosp.map(h => `<tr>
-      <th scope="row"><button class="hosp" type="button" data-id="${esc(h.id)}" aria-label="${esc(`${h.nombre}: ${NIVEL_HOSP[h.nivel]}. Ver detalle`)}">
-        ${ico(h.nivel)}<span><span class="hosp-n">${esc(h.corto)}</span><span class="hosp-m">${esc(h.motivo)}<span class="solo-movil"> · ${pl(h.estudios, "estudio", "estudios")} hoy</span></span></span></button></th>
-      ${m.columnas.map(g => {
-        const c = h.mapa.get(g);
-        return c ? `<td><span class="td-label">${esc(SERVICIO[g])}</span>${htmlCelda(c, m)}</td>`
-                 : `<td class="vacia"><span class="sin" aria-label="No aplica">—</span></td>`;
-      }).join("")}
-      <td class="num total"><b>${num(h.estudios)}</b><i class="mini" style="width:${(h.estudios / max * 100).toFixed(0)}%"></i></td>
-    </tr>`).join("")}</tbody></table>`;
-}
-
-/* ---------- detalle de un hospital ---------- */
-function abrirDetalle(id) {
-  const h = M?.porId.get(String(id));
-  if (!h) return;
-  const frase = h.nivel === "ok" ? "Atiende con normalidad y todos sus equipos monitoreados envían señal."
-              : `${h.motivo}.`;
-  const dlg = $("#detalle");
-  dlg.innerHTML = `<div class="det">
-    <div class="det-cab">
-      <div>
-        <span class="chip c-${h.nivel}">${ico(h.nivel)} ${NIVEL_HOSP[h.nivel]}</span><span class="det-ren">RENIPRESS ${esc(h.id)}</span>
-        <h2 id="det-t">${esc(h.nombre)}</h2>
-      </div>
-      <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+/* Una serie del día. El eje vertical parte de cero para no exagerar cambios. */
+function grafico(pts, clave, titulo, unidad, tope) {
+  const max = Math.max(1, tope ?? Math.max(...pts.map(p => p[clave])));
+  const t0 = pts[0].fecha.getTime(), t1 = pts.at(-1).fecha.getTime();
+  const X = p => (t1 === t0 ? 100 : (p.fecha.getTime() - t0) / (t1 - t0) * 100);
+  const Y = p => 100 - p[clave] / max * 100;
+  const linea = pts.map(p => `${X(p).toFixed(2)},${Y(p).toFixed(2)}`).join(" ");
+  const u = pts.at(-1);
+  const resumen = `${titulo}: de ${num(pts[0][clave])} (${hora(pts[0].fecha)}) a ${num(u[clave])} (${hora(u.fecha)})`;
+  return `<div class="graf">
+    <div class="graf-c"><span>${esc(titulo)}</span><span><b>${num(u[clave])}</b>${tope ? ` de ${num(tope)}` : ""} ${esc(unidad)}</span></div>
+    <div class="graf-p" role="img" aria-label="${esc(resumen)}">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="0,100 ${linea} 100,100" fill="var(--serie)" opacity=".12"/>
+        <line x1="0" y1="100" x2="100" y2="100" stroke="var(--linea)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        <polyline points="${linea}" fill="none" stroke="var(--serie)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <span class="fin" style="left:${X(u).toFixed(2)}%;top:${Y(u).toFixed(2)}%"></span>
+      ${pts.map(p => `<span class="toque" style="left:${X(p).toFixed(2)}%" data-tip="${esc(`${hora(p.fecha)} · ${num(p[clave])}${tope ? ` de ${num(tope)}` : ""} ${unidad}`)}"></span>`).join("")}
     </div>
-    <p class="det-frase">${esc(frase)}</p>
-    <div class="det-datos">
-      <div class="dato"><div class="k">Estudios hoy</div><div class="v">${num(h.estudios)}</div></div>
-      <div class="dato"><div class="k">Equipos con señal</div><div class="v">${num(h.senal)} <small>de ${num(h.equipos)}</small></div></div>
-      <div class="dato"><div class="k">Servidor de imágenes</div><div class="v"><small>${h.pacs ? "Comunicando" : "Sin comunicación"}</small></div></div>
-    </div>
-    <h3>Servicio por servicio</h3>
-    <ul class="serv">${h.servicios.length ? h.servicios.map(c =>
-      `<li>${ico(c.nivel)}<b>${esc(c.nombre)} · ${NIVEL[c.nivel].txt}</b><p>${esc(c.frase)}</p></li>`).join("")
-      : "<li><span></span><p>Sin servicios registrados.</p></li>"}</ul>
+    <div class="graf-x"><span>${esc(hora(pts[0].fecha))}</span><span>${esc(hora(u.fecha))}</span></div>
   </div>`;
-  if (!dlg.open) dlg.showModal();
+}
+
+function pintarTendencia(m) {
+  const pts = delDia().filter(p => Number.isFinite(p.est) && Number.isFinite(p.op));
+  if (pts.length < 2) {
+    $("#te-n").textContent = "";
+    $("#tendencia").innerHTML = `<div class="vacio">Se dibuja a medida que se acumulan capturas del día.</div>`;
+    return;
+  }
+  $("#te-n").textContent = `${pl(pts.length, "captura", "capturas")} desde las ${hora(pts[0].fecha)}`;
+  $("#tendencia").innerHTML =
+    grafico(pts, "est", "Estudios acumulados", "estudios") +
+    grafico(pts, "op", "Equipos con señal", "equipos", m.equipos);
+}
+
+function pintarLeyenda() {
+  $("#leyenda").innerHTML = `
+    <li>${ico("ok")}<span><b>Operando</b>: atiende y con señal</span></li>
+    <li>${ico("obs")}<span><b>Con observación</b>: atiende, pero falla la señal</span></li>
+    <li>${ico("ver")}<span><b>Por verificar</b>: sin señal ni estudios hoy</span></li>
+    <li>${ico("fuera")}<span><b>Fuera del monitoreo</b>: equipo no registrado</span></li>
+    <li>${puntitos(1, 2)}<span>equipo con / sin señal</span></li>`;
 }
 
 /* ---------- mapa ---------- */
-let MAPA = null, CAPA = null, ENCUADRADO = false;
+let MAPA = null, CAPA = null, BASE = [], ENCUADRADO = false;
+const temaActual = () => document.documentElement.dataset.tema === "claro" ? "claro" : "oscuro";
+function ponerBase() {
+  if (!MAPA) return;
+  BASE.forEach(c => MAPA.removeLayer(c));
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+  const estilo = temaActual() === "claro" ? "World_Light_Gray" : "World_Dark_Gray";
+  BASE = [
+    L.tileLayer(`${esri}${estilo}_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, attribution: "Esri · HERE · Garmin · &copy; OpenStreetMap" }),
+    L.tileLayer(`${esri}${estilo}_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, opacity: 0.6 }),
+  ];
+  BASE.forEach(c => c.addTo(MAPA).bringToBack());
+  BASE[0].bringToBack();
+}
+
 function pintarMapa(m) {
   if (!window.L) { $("#mapa-sec").hidden = true; return; }
   if (!MAPA) {
-    MAPA = L.map("mapa", { scrollWheelZoom: false, zoomSnap: 0.25 }).setView([-12.06, -77.0], 11);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-      { maxZoom: 16, attribution: "Esri · HERE · Garmin · &copy; OpenStreetMap" }).addTo(MAPA);
+    MAPA = L.map("mapa", { scrollWheelZoom: false, zoomSnap: 0.5 }).setView([-12.06, -77.0], 11);
     CAPA = L.layerGroup().addTo(MAPA);
+    ponerBase();
+    new ResizeObserver(() => MAPA.invalidateSize()).observe($("#mapa"));
   }
   CAPA.clearLayers();
+  const lado = Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.65);
   const ubicados = m.hosp.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lon));
   for (const h of ubicados) {
-    const svg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLIFO[h.nivel]}</svg>`;
     L.marker([h.lat, h.lon], {
-      icon: L.divIcon({ className: "", html: `<span class="pin p-${h.nivel}">${svg}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] }),
-      zIndexOffset: NIVEL_PESO[h.nivel] * 100, title: h.nombre, alt: `${h.nombre}: ${NIVEL_HOSP[h.nivel]}`,
-    }).bindTooltip(`${esc(h.corto)}<span>${esc(NIVEL_HOSP[h.nivel])} · ${esc(pl(h.estudios, "estudio", "estudios"))} hoy</span>`,
-      { direction: "top", offset: [0, -14], className: "globo" })
-      .on("click", () => abrirDetalle(h.id)).addTo(CAPA);
+      icon: L.divIcon({ className: "", html: `<span class="pin p-${h.nivel}" data-id="${esc(h.id)}">${svgGlifo(h.nivel)}</span>`, iconSize: [lado, lado], iconAnchor: [lado / 2, lado / 2] }),
+      zIndexOffset: PESO[h.nivel] * 100, alt: `${h.nombre}: ${NIVEL_HOSP[h.nivel]}`,
+    }).bindTooltip(`${esc(h.corto)}<span>${esc(NIVEL_HOSP[h.nivel])} · ${esc(pl(h.estudios, "estudio", "estudios"))} · ${num(h.senal)}/${num(h.equipos)} con señal</span>`,
+      { direction: "top", offset: [0, -lado / 2], className: "globo" })
+      .on("click", () => abrirHospital(h.id)).addTo(CAPA);
   }
+  $("#ma-n").textContent = "Toque un punto para ver el detalle";
   if (!ENCUADRADO && ubicados.length) {
-    MAPA.fitBounds(L.latLngBounds(ubicados.map(h => [h.lat, h.lon])), { padding: [36, 36], maxZoom: 13, animate: false });
+    MAPA.fitBounds(L.latLngBounds(ubicados.map(h => [h.lat, h.lon])), { padding: [lado, lado], maxZoom: 13, animate: false });
     ENCUADRADO = true;
   }
 }
 
 function pintar(m) {
   M = m;
-  pintarFrescura(); pintarHero(m); pintarKpis(m); pintarAtencion(m);
-  pintarProduccion(m); pintarMatriz(m); pintarMapa(m);
-  $("#pie-fuente").textContent = `Fuente: servidores de imágenes (PACS) de los establecimientos. Última captura: ${diaLargo(m.fecha)}, ${hora(m.fecha)} (hora de Lima).`;
+  pintarFrescura(); pintarSituacion(m); pintarKpis(m); pintarMatriz(m); pintarAtencion(m);
+  pintarProduccion(m); pintarTendencia(m); pintarMapa(m);
+}
+
+/* ------------------------------------------------------------------
+   Detalle: hospital o asunto
+------------------------------------------------------------------ */
+function mostrar(html) {
+  const dlg = $("#detalle");
+  dlg.innerHTML = html;
+  if (!dlg.open) dlg.showModal();
+}
+const cabecera = (nivel, etiqueta, titulo) => `<div class="det-cab">
+  <div><div class="det-e">${ico(nivel)}<span>${esc(etiqueta)}</span></div><h2 id="det-t">${esc(titulo)}</h2></div>
+  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button></div>`;
+
+function abrirHospital(id) {
+  const h = M?.porId.get(String(id));
+  if (!h) return;
+  mostrar(`<div class="det">
+    ${cabecera(h.nivel, `${NIVEL_HOSP[h.nivel]} · RENIPRESS ${h.id}`, h.nombre)}
+    <p class="det-frase">${esc(h.motivo)}.</p>
+    <div class="det-datos">
+      <div class="dato"><div class="k">Estudios hoy</div><div class="v">${num(h.estudios)}</div></div>
+      <div class="dato"><div class="k">Equipos con señal</div><div class="v">${num(h.senal)} <small>de ${num(h.equipos)}</small></div></div>
+      <div class="dato"><div class="k">Servidor de imágenes</div><div class="v txt">${h.pacs ? "Comunicando" : "Sin comunicación"}</div></div>
+    </div>
+    <h3>Servicio por servicio</h3>
+    <ul class="serv">${h.servicios.length ? h.servicios.map(c =>
+      `<li>${ico(c.nivel)}<b>${esc(c.nombre)} · ${NIVEL[c.nivel]}</b>${c.equipos ? puntitos(c.senal, c.equipos) : "<span></span>"}<p>${esc(c.frase)}</p></li>`).join("")
+      : "<li><span></span><p>Sin servicios registrados.</p></li>"}</ul>
+  </div>`);
+}
+
+function abrirAsunto(i) {
+  const a = M?.asuntos[i];
+  if (!a) return;
+  const lista = a.items
+    ? `<ul class="filas">${a.items.map(({ c, txt }) =>
+        `<li><span>${esc(c.nombre)} · <button class="enlace" type="button" data-id="${esc(c.hosp.id)}">${esc(c.hosp.corto)}</button></span><span>${esc(txt)}</span></li>`).join("")}</ul>`
+    : `<div class="pildoras">${a.hosp.map(h => `<button class="pildora" type="button" data-id="${esc(h.id)}">${esc(h.corto)}</button>`).join("")}</div>`;
+  mostrar(`<div class="det">
+    ${cabecera(a.nivel, ETIQUETA[a.nivel], a.titulo)}
+    <p class="det-frase">${a.texto}</p>
+    ${lista}
+    <div class="hacer"><b>Qué hacer</b>${esc(a.hacer)}</div>
+  </div>`);
 }
 
 /* ------------------------------------------------------------------
@@ -486,9 +562,28 @@ function pintar(m) {
 ------------------------------------------------------------------ */
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-cerrar]") || ev.target === $("#detalle")) { $("#detalle").close(); return; }
+  const a = ev.target.closest("[data-asunto]");
+  if (a) { abrirAsunto(Number(a.dataset.asunto)); return; }
   const b = ev.target.closest("button[data-id]");
-  if (b) abrirDetalle(b.dataset.id);
+  if (b) abrirHospital(b.dataset.id);
 });
+
+/* al pasar por un asunto se resaltan sus hospitales en la matriz y en el mapa */
+function resaltar(ids) {
+  const mx = $("#mx");
+  if (!mx) return;
+  mx.classList.toggle("filtrada", Boolean(ids));
+  mx.querySelectorAll("tbody tr").forEach(tr => tr.classList.toggle("resalta", Boolean(ids?.includes(tr.dataset.id))));
+  document.querySelectorAll(".pin").forEach(p => {
+    p.classList.toggle("tenue", Boolean(ids && !ids.includes(p.dataset.id)));
+    p.classList.toggle("resalta", Boolean(ids?.includes(p.dataset.id)));
+  });
+}
+const asuntoEn = ev => ev.target.closest?.("[data-asunto]");
+for (const [entra, sale] of [["mouseover", "mouseout"], ["focusin", "focusout"]]) {
+  $("#atencion").addEventListener(entra, ev => { const a = asuntoEn(ev); if (a) resaltar(M?.asuntos[Number(a.dataset.asunto)]?.ids); });
+  $("#atencion").addEventListener(sale, ev => { if (asuntoEn(ev)) resaltar(null); });
+}
 
 const TIP = $("#tip");
 function mostrarTip(el) {
@@ -505,14 +600,14 @@ document.addEventListener("mouseover", ev => { const el = conTip(ev); if (el) mo
 document.addEventListener("mouseout", ev => { if (conTip(ev)) TIP.hidden = true; });
 document.addEventListener("focusin", ev => { const el = conTip(ev); if (el) mostrarTip(el); });
 document.addEventListener("focusout", () => { TIP.hidden = true; });
-addEventListener("scroll", () => { TIP.hidden = true; }, { passive: true });
+addEventListener("scroll", () => { TIP.hidden = true; }, { passive: true, capture: true });
 
-/* tema claro / oscuro: sigue al sistema hasta que la persona elige */
+/* tema oscuro (sala) / claro */
 $("#tema").addEventListener("click", () => {
-  const raiz = document.documentElement;
-  const actual = raiz.dataset.tema || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro");
-  raiz.dataset.tema = actual === "oscuro" ? "claro" : "oscuro";
-  try { localStorage.setItem("tema", raiz.dataset.tema); } catch { /* sin almacenamiento */ }
+  const nuevo = temaActual() === "claro" ? "oscuro" : "claro";
+  document.documentElement.dataset.tema = nuevo;
+  try { localStorage.setItem("tema", nuevo); } catch { /* sin almacenamiento */ }
+  ponerBase();
 });
 
 /* ------------------------------------------------------------------
@@ -536,15 +631,13 @@ async function refrescar() {
     pintar(construir(d));
   } catch (e) {
     $("#pulso").className = "pulso malo";
-    if (!M) {
-      $("#hero-t").textContent = "No se pudo leer el estado de los hospitales.";
-      $("#hero-s").textContent = "Se volverá a intentar en un minuto.";
-    }
+    if (!M) $("#sit-t") && ($("#sit").textContent = "No se pudo leer el estado de los hospitales. Se volverá a intentar en un minuto.");
     $("#fresco-t").textContent = M ? `Sin conexión · últimos datos de las ${hora(M.fecha)}` : "Sin conexión";
     console.error("No se pudo leer la fuente de datos:", e);
   }
 }
 
+pintarLeyenda();
 refrescar();
 setInterval(refrescar, REFRESCO_MS);
-setInterval(pintarFrescura, 30_000);
+setInterval(pintarFrescura, 20_000);

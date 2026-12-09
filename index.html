@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Equipos biomédicos — resumen ejecutivo (prototipo)</title>
+<title>Monitoreo de equipos biomédicos — tablero (prototipo)</title>
 <meta name="description" content="Prototipo de rediseño del tablero de monitoreo de equipos biomédicos.">
 <meta name="robots" content="noindex">
 
@@ -19,105 +19,72 @@
     if (t === "claro" || t === "oscuro") document.documentElement.dataset.tema = t;
   } catch (e) {}
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
+<div class="app">
 
-<header class="barra">
-  <div class="ancho barra-in">
+  <header class="top">
     <div class="marca">
-      <span class="marca-t">Monitoreo de equipos biomédicos</span>
-      <span class="marca-s">Hospitales priorizados · Diagnóstico por imágenes</span>
+      <img class="logo" src="assets/logo-minsa.png" alt="Ministerio de Salud del Perú" width="114" height="112">
+      <div>
+        <h1>Monitoreo de equipos biomédicos</h1>
+        <p id="sub-t">Ministerio de Salud · Diagnóstico por imágenes</p>
+      </div>
     </div>
-    <div class="barra-der">
-      <span class="fresco" id="fresco"><span class="pulso" id="pulso"></span><span id="fresco-t">Cargando…</span></span>
-      <button class="tema" id="tema" type="button" aria-label="Cambiar entre tema claro y oscuro">Cambiar tema</button>
+    <div class="top-der">
+      <span class="fresco"><i class="pulso" id="pulso"></i><span id="fresco-t">Cargando…</span></span>
+      <span class="reloj" id="reloj" aria-hidden="true"></span>
+      <button class="tema" id="tema" type="button" aria-label="Cambiar entre tema oscuro y claro" data-tip="Cambiar tema">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>
+      </button>
       <span class="proto">Prototipo</span>
     </div>
+  </header>
+
+  <div class="franja">
+    <div class="sit" id="sit" role="status"><span id="sit-t">Cargando el estado de los hospitales…</span></div>
+    <div id="aviso"></div>
   </div>
-</header>
-
-<main class="ancho">
-  <div id="aviso" aria-live="polite"></div>
-
-  <section class="hero" id="hero" aria-labelledby="hero-t">
-    <div>
-      <p class="ceja" id="hero-ceja">Resumen</p>
-      <h1 id="hero-t">Cargando el estado de los hospitales…</h1>
-      <p class="hero-s" id="hero-s"></p>
-    </div>
-    <div class="hero-lado">
-      <p class="ceja">Hospitales según su estado</p>
-      <ul class="estados" id="hero-estados"></ul>
-    </div>
-  </section>
 
   <section class="kpis" id="kpis" aria-label="Indicadores principales"></section>
 
-  <div class="dos">
-    <section class="tarjeta" aria-labelledby="at-t">
-      <div class="tcab">
-        <h2 id="at-t">Qué requiere atención</h2>
-        <p>Ordenado de lo más urgente a lo informativo.</p>
-      </div>
-      <div id="atencion"></div>
+  <main class="tablero">
+    <section class="panel a-matriz" aria-labelledby="h-mx">
+      <header class="ph"><h2 id="h-mx">Estado por hospital y servicio</h2><span class="ph-n">Estudios de hoy y equipos con señal</span></header>
+      <div class="pb" id="matriz"></div>
     </section>
 
-    <section class="tarjeta" aria-labelledby="pr-t">
-      <div class="tcab">
-        <h2 id="pr-t">Estudios de hoy por servicio</h2>
-        <p id="pr-sub"></p>
-      </div>
-      <div id="produccion"></div>
-    </section>
-  </div>
-
-  <section class="tarjeta" aria-labelledby="ho-t">
-    <div class="tcab tcab-fila">
-      <div>
-        <h2 id="ho-t">Hospital por hospital</h2>
-        <p>Cada casilla es un servicio. Toque un hospital para ver su detalle.</p>
-      </div>
-      <ul class="leyenda" id="leyenda" aria-label="Significado de los estados"></ul>
-    </div>
-    <div id="matriz"></div>
-  </section>
-
-  <div class="dos">
-    <section class="tarjeta" id="mapa-sec" aria-labelledby="ma-t">
-      <div class="tcab">
-        <h2 id="ma-t">Ubicación</h2>
-        <p>Toque un punto para ver el detalle del hospital.</p>
-      </div>
-      <div id="mapa" class="mapa"></div>
+    <section class="panel a-mapa" id="mapa-sec" aria-labelledby="h-ma">
+      <header class="ph"><h2 id="h-ma">Ubicación</h2><span class="ph-n" id="ma-n"></span></header>
+      <div class="pb mapa" id="mapa"></div>
     </section>
 
-    <section class="tarjeta" aria-labelledby="le-t">
-      <div class="tcab">
-        <h2 id="le-t">Cómo leer este tablero</h2>
-      </div>
-      <dl class="glosario">
-        <dt>Estudios de hoy</dt>
-        <dd>Exámenes de imágenes (radiografías, tomografías, etc.) que el hospital ha registrado hoy. Si hay estudios, el servicio está atendiendo.</dd>
-        <dt>Equipo con señal</dt>
-        <dd>El dispositivo de monitoreo instalado en el equipo se está comunicando. Que un equipo no tenga señal <strong>no significa por sí solo que esté malogrado</strong>: puede ser solo un problema de conexión.</dd>
-        <dt>Por verificar</dt>
-        <dd>El servicio no tiene señal <em>y además</em> no registra estudios hoy. Es el caso que conviene confirmar con el hospital.</dd>
-        <dt>Fuera del monitoreo</dt>
-        <dd>El hospital produce estudios con equipos que todavía no están registrados en el sistema de monitoreo.</dd>
-        <dt>Servidor de imágenes (PACS)</dt>
-        <dd>Sistema del hospital donde se guardan los estudios. De ahí se obtiene el conteo de producción.</dd>
-      </dl>
+    <section class="panel a-alertas" aria-labelledby="h-al">
+      <header class="ph"><h2 id="h-al">Requiere atención</h2><span class="ph-n" id="al-n"></span></header>
+      <div class="pb" id="atencion"></div>
     </section>
-  </div>
-</main>
 
-<footer class="ancho pie">
-  <p><strong>Prototipo de rediseño.</strong> No es el tablero oficial. Usa los mismos datos que publica el tablero
-  «Torre de Control» del Ministerio de Salud, tomados en capturas periódicas.</p>
-  <p id="pie-fuente"></p>
-</footer>
+    <section class="panel a-prod" aria-labelledby="h-pr">
+      <header class="ph"><h2 id="h-pr">Estudios de hoy por servicio</h2><span class="ph-n" id="pr-n"></span></header>
+      <div class="pb" id="produccion"></div>
+    </section>
+
+    <section class="panel a-tend" aria-labelledby="h-te">
+      <header class="ph"><h2 id="h-te">Evolución del día</h2><span class="ph-n" id="te-n"></span></header>
+      <div class="pb" id="tendencia"></div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <ul class="leyenda" id="leyenda" aria-label="Cómo leer los estados"></ul>
+    <span>Prototipo, no es el tablero oficial · Fuente: servidores de imágenes (PACS) de los establecimientos</span>
+  </footer>
+</div>
 
 <dialog id="detalle" aria-labelledby="det-t"></dialog>
 <div id="tip" class="tip" role="tooltip" hidden></div>
