@@ -5,16 +5,15 @@ Prototipo de rediseño del tablero «Torre de Control» de monitoreo de equipos 
 
 ## Qué cambia respecto del tablero actual
 
-- Sigue siendo un tablero de **una sola pantalla**, sin desplazamiento en escritorio ni en pantallas de sala.
-- Una **línea de situación** dice en una frase cómo están las cosas.
-- Separa dos preguntas que el tablero actual mezcla: *¿se está atendiendo?* (estudios del día)
-  y *¿el monitoreo ve los equipos?* (señal). Un equipo «alertado» no es un equipo malogrado.
-- La pieza central es la **matriz hospital × servicio**: estudios de hoy y equipos con señal
-  (un punto por equipo), reducido a cuatro estados: operando, con observación, por verificar
-  y fuera del monitoreo.
-- **Requiere atención**: lista priorizada; al pasar por un asunto se resaltan sus hospitales
-  en la matriz y en el mapa, y al tocarlo se ve qué hacer.
-- Tema oscuro (sala) y claro; se adapta a celular.
+Mantiene la estructura del tablero oficial (cifras, mapa, hospitales y equipos por tipo), con menos datos y más directos:
+
+- **Tres cifras**: hospitales atendiendo, estudios de hoy y equipos en línea.
+- **Para revisar**: como máximo tres asuntos, los que alguien tendría que mirar hoy.
+- **Mapa**: cada hospital es un aro que muestra cuántos de sus equipos están en línea.
+- **Hospitales**: un punto por equipo (encendido si está en línea) y los estudios del día; primero los que tienen más problemas.
+- **Equipos por tipo**: cada equipo dibujado como un ícono encendido o apagado.
+- Al tocar un hospital se abre su detalle por tipo de equipo.
+- Solo dos estados por equipo: **en línea** (transmite al sistema) y **sin señal** (no transmite).
 
 ## Cómo obtiene los datos
 
@@ -36,15 +35,12 @@ node scripts/snapshot.mjs        # trae datos frescos
 python -m http.server 8765       # y abrir http://127.0.0.1:8765
 ```
 
-## Reglas con las que se clasifica cada servicio
+## Cómo se colorea cada hospital
 
-| Señal de los equipos | Estudios hoy | Estado |
-|---|---|---|
-| Todos | Sí | Operando |
-| Algunos o ninguno | Sí | Con observación (atiende; falla la conexión del monitoreo) |
-| Alguno | No | Con observación (con señal, sin uso hoy) |
-| Ninguno | No | Por verificar |
-| Sin equipos en el inventario | Sí | Fuera del monitoreo |
+| Color | Condición |
+|---|---|
+| Rojo | No registra estudios hoy, no responde su servidor de imágenes o ningún equipo está en línea |
+| Ámbar | Atiende, con algunos equipos sin señal |
+| Verde | Atiende y todos sus equipos están en línea |
 
-Un hospital queda «por verificar» si no responde su servidor de imágenes, si no registra
-estudios o si tiene algún servicio por verificar. Las reglas están en `assets/app.js` (`evaluar`).
+Las reglas están en `assets/app.js` (`construir`).

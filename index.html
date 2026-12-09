@@ -1,95 +1,53 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monitoreo de equipos biomédicos — tablero (prototipo)</title>
-<meta name="description" content="Prototipo de rediseño del tablero de monitoreo de equipos biomédicos.">
-<meta name="robots" content="noindex">
-
-<!-- De dónde lee los datos. En GitHub Pages: la captura periódica guardada en el
-     repositorio. Alojado junto al servicio real basta con poner "api/estado". -->
-<meta name="fuente-datos" content="data/estado.json">
-<meta name="fuente-historial" content="data/historial.json">
-
-<script>
-  /* aplica el tema elegido antes de pintar (?tema=claro|oscuro también sirve) */
-  try {
-    var t = new URLSearchParams(location.search).get("tema") || localStorage.getItem("tema");
-    if (t === "claro" || t === "oscuro") document.documentElement.dataset.tema = t;
-  } catch (e) {}
-</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <!-- De dónde se leen los datos. Si la página se aloja junto al servicio real, cambiar a "api/estado". -->
+  <meta name="fuente-datos" content="data/estado.json">
+  <title>Monitoreo de equipos biomédicos — Torre de Control (prototipo)</title>
+  <link rel="icon" href="assets/logo-minsa.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-<div class="app">
+  <div class="app" id="app">
 
-  <header class="top">
-    <div class="marca">
-      <img class="logo" src="assets/logo-minsa.png" alt="Ministerio de Salud del Perú" width="114" height="112">
-      <div>
+    <header class="barra">
+      <img class="logo" src="assets/logo-minsa.png" alt="Ministerio de Salud" width="114" height="112">
+      <div class="tit">
         <h1>Monitoreo de equipos biomédicos</h1>
-        <p id="sub-t">Ministerio de Salud · Diagnóstico por imágenes</p>
+        <p>Torre de Control<span id="sub"></span></p>
       </div>
-    </div>
-    <div class="top-der">
-      <span class="fresco"><i class="pulso" id="pulso"></i><span id="fresco-t">Cargando…</span></span>
-      <span class="reloj" id="reloj" aria-hidden="true"></span>
-      <button class="tema" id="tema" type="button" aria-label="Cambiar entre tema oscuro y claro" data-tip="Cambiar tema">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>
-      </button>
-      <span class="proto">Prototipo</span>
-    </div>
-  </header>
+      <div class="vivo" id="vivo"><i></i><span id="vivo-t">Cargando…</span></div>
+    </header>
 
-  <div class="franja">
-    <div class="sit" id="sit" role="status"><span id="sit-t">Cargando el estado de los hospitales…</span></div>
-    <div id="aviso"></div>
+    <section class="hoy" id="hoy" aria-label="Resumen de hoy"></section>
+
+    <section class="centro">
+      <div class="mapa-w" aria-label="Mapa de hospitales"><div id="mapa"></div></div>
+      <div class="lista" id="lista" aria-label="Hospitales"></div>
+    </section>
+
+    <section class="tipos" id="tipos" aria-label="Equipos por tipo"></section>
+
+    <footer class="pie">
+      <div class="ley">
+        <span><i class="pt on"></i><span><b>En línea</b>: el equipo transmite al sistema</span></span>
+        <span><i class="pt"></i><span><b>Sin señal</b>: no transmite (apagado, sin red o aún no integrado)</span></span>
+      </div>
+      <div class="nota">Prototipo, no es el tablero oficial · Fuente: PACS de los establecimientos</div>
+    </footer>
   </div>
 
-  <section class="kpis" id="kpis" aria-label="Indicadores principales"></section>
+  <dialog id="detalle" class="cajon" aria-label="Detalle del hospital"></dialog>
+  <div id="tip" class="tip" hidden></div>
 
-  <main class="tablero">
-    <section class="panel a-matriz" aria-labelledby="h-mx">
-      <header class="ph"><h2 id="h-mx">Estado por hospital y servicio</h2><span class="ph-n">Estudios de hoy y equipos con señal</span></header>
-      <div class="pb" id="matriz"></div>
-    </section>
-
-    <section class="panel a-mapa" id="mapa-sec" aria-labelledby="h-ma">
-      <header class="ph"><h2 id="h-ma">Ubicación</h2><span class="ph-n" id="ma-n"></span></header>
-      <div class="pb mapa" id="mapa"></div>
-    </section>
-
-    <section class="panel a-alertas" aria-labelledby="h-al">
-      <header class="ph"><h2 id="h-al">Requiere atención</h2><span class="ph-n" id="al-n"></span></header>
-      <div class="pb" id="atencion"></div>
-    </section>
-
-    <section class="panel a-prod" aria-labelledby="h-pr">
-      <header class="ph"><h2 id="h-pr">Estudios de hoy por servicio</h2><span class="ph-n" id="pr-n"></span></header>
-      <div class="pb" id="produccion"></div>
-    </section>
-
-    <section class="panel a-tend" aria-labelledby="h-te">
-      <header class="ph"><h2 id="h-te">Evolución del día</h2><span class="ph-n" id="te-n"></span></header>
-      <div class="pb" id="tendencia"></div>
-    </section>
-  </main>
-
-  <footer class="pie">
-    <ul class="leyenda" id="leyenda" aria-label="Cómo leer los estados"></ul>
-    <span>Prototipo, no es el tablero oficial · Fuente: servidores de imágenes (PACS) de los establecimientos</span>
-  </footer>
-</div>
-
-<dialog id="detalle" aria-labelledby="det-t"></dialog>
-<div id="tip" class="tip" role="tooltip" hidden></div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="assets/app.js" defer></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="assets/app.js"></script>
 </body>
 </html>

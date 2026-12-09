@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-09T18:12:56+0000",
+ "actualizado": "2026-12-09T19:51:56+0000",
  "hospitales": [
   {
    "renipress": "00007633",
@@ -10,8 +10,8 @@
    "operativos": 2,
    "alertados": 3,
    "pacs_ok": true,
-   "estudios_hoy": 104,
-   "imagenes_hoy": 26654
+   "estudios_hoy": 116,
+   "imagenes_hoy": 27521
   },
   {
    "renipress": "00006210",
@@ -19,11 +19,11 @@
    "lat": -12.1117911,
    "lon": -76.9991488,
    "equipos": 5,
-   "operativos": 1,
-   "alertados": 4,
-   "pacs_ok": true,
-   "estudios_hoy": 92,
-   "imagenes_hoy": 21974
+   "operativos": 0,
+   "alertados": 5,
+   "pacs_ok": false,
+   "estudios_hoy": 108,
+   "imagenes_hoy": 37207
   },
   {
    "renipress": "00006206",
@@ -34,8 +34,8 @@
    "operativos": 3,
    "alertados": 0,
    "pacs_ok": true,
-   "estudios_hoy": 78,
-   "imagenes_hoy": 14632
+   "estudios_hoy": 88,
+   "imagenes_hoy": 16816
   },
   {
    "renipress": "00005987",
@@ -46,8 +46,8 @@
    "operativos": 0,
    "alertados": 3,
    "pacs_ok": true,
-   "estudios_hoy": 69,
-   "imagenes_hoy": 13358
+   "estudios_hoy": 80,
+   "imagenes_hoy": 14297
   },
   {
    "renipress": "00033381",
@@ -58,8 +58,8 @@
    "operativos": 2,
    "alertados": 2,
    "pacs_ok": true,
-   "estudios_hoy": 62,
-   "imagenes_hoy": 14877
+   "estudios_hoy": 76,
+   "imagenes_hoy": 19322
   },
   {
    "renipress": "00005946",
@@ -70,8 +70,8 @@
    "operativos": 3,
    "alertados": 2,
    "pacs_ok": true,
-   "estudios_hoy": 57,
-   "imagenes_hoy": 4356
+   "estudios_hoy": 68,
+   "imagenes_hoy": 5448
   },
   {
    "renipress": "00006207",
@@ -82,8 +82,8 @@
    "operativos": 1,
    "alertados": 8,
    "pacs_ok": true,
-   "estudios_hoy": 55,
-   "imagenes_hoy": 20712
+   "estudios_hoy": 59,
+   "imagenes_hoy": 21102
   },
   {
    "renipress": "00005617",
@@ -94,8 +94,20 @@
    "operativos": 1,
    "alertados": 0,
    "pacs_ok": true,
-   "estudios_hoy": 39,
-   "imagenes_hoy": 8058
+   "estudios_hoy": 46,
+   "imagenes_hoy": 8843
+  },
+  {
+   "renipress": "00006215",
+   "nombre": "Hospital Nacional Docente Madre Nino San Bartolome",
+   "lat": -12.0513,
+   "lon": -77.0433,
+   "equipos": 3,
+   "operativos": 0,
+   "alertados": 3,
+   "pacs_ok": true,
+   "estudios_hoy": 10,
+   "imagenes_hoy": 15
   },
   {
    "renipress": "00005883",
@@ -108,70 +120,58 @@
    "pacs_ok": true,
    "estudios_hoy": 7,
    "imagenes_hoy": 13
-  },
-  {
-   "renipress": "00006215",
-   "nombre": "Hospital Nacional Docente Madre Nino San Bartolome",
-   "lat": -12.0513,
-   "lon": -77.0433,
-   "equipos": 3,
-   "operativos": 0,
-   "alertados": 3,
-   "pacs_ok": true,
-   "estudios_hoy": 7,
-   "imagenes_hoy": 10
   }
  ],
  "modalidades": [
   {
    "renipress": "00005987",
    "modalidad": "CR",
-   "estudios": 62
-  },
-  {
-   "renipress": "00006210",
-   "modalidad": "CT",
-   "estudios": 60
+   "estudios": 72
   },
   {
    "renipress": "00007633",
    "modalidad": "DX",
-   "estudios": 58
+   "estudios": 69
+  },
+  {
+   "renipress": "00006210",
+   "modalidad": "CT",
+   "estudios": 65
   },
   {
    "renipress": "00033381",
    "modalidad": "DX",
-   "estudios": 51
+   "estudios": 64
   },
   {
    "renipress": "00005946",
    "modalidad": "CR",
-   "estudios": 45
+   "estudios": 53
   },
   {
    "renipress": "00006206",
    "modalidad": "DX",
-   "estudios": 42
+   "estudios": 47
   },
   {
    "renipress": "00005617",
    "modalidad": "DX",
-   "estudios": 33
+   "estudios": 39
   },
   {
    "renipress": "00006207",
    "modalidad": "DX",
-   "estudios": 29
-  },
-  {
-   "renipress": "00006207",
-   "modalidad": "CT",
-   "estudios": 25
+   "estudios": 32
   },
   {
    "renipress": "00006206",
    "modalidad": "CT",
-   "estudios": 24
+   "estudios": 27
+  },
+  {
+   "renipress": "00006207",
+   "modalidad": "CT",
+   "estudios": 26
   },
   {
    "renipress": "00006210",
@@ -181,7 +181,7 @@
   {
    "renipress": "00007633",
    "modalidad": "CT",
-   "estudios": 20
+   "estudios": 21
   },
   {
    "renipress": "00007633",
@@ -189,14 +189,44 @@
    "estudios": 20
   },
   {
+   "renipress": "00006210",
+   "modalidad": "MR",
+   "estudios": 17
+  },
+  {
    "renipress": "00005946",
    "modalidad": "CT",
-   "estudios": 12
+   "estudios": 15
   },
   {
    "renipress": "00033381",
    "modalidad": "CT",
-   "estudios": 11
+   "estudios": 12
+  },
+  {
+   "renipress": "00006215",
+   "modalidad": "CR",
+   "estudios": 8
+  },
+  {
+   "renipress": "00005987",
+   "modalidad": "CT",
+   "estudios": 8
+  },
+  {
+   "renipress": "00006206",
+   "modalidad": "CR",
+   "estudios": 7
+  },
+  {
+   "renipress": "00005617",
+   "modalidad": "CT",
+   "estudios": 7
+  },
+  {
+   "renipress": "00006206",
+   "modalidad": "US",
+   "estudios": 7
   },
   {
    "renipress": "00005883",
@@ -204,39 +234,9 @@
    "estudios": 7
   },
   {
-   "renipress": "00005987",
-   "modalidad": "CT",
-   "estudios": 7
-  },
-  {
-   "renipress": "00006206",
-   "modalidad": "CR",
-   "estudios": 6
-  },
-  {
-   "renipress": "00005617",
-   "modalidad": "CT",
-   "estudios": 6
-  },
-  {
    "renipress": "00007633",
    "modalidad": "MR",
    "estudios": 6
-  },
-  {
-   "renipress": "00006206",
-   "modalidad": "US",
-   "estudios": 6
-  },
-  {
-   "renipress": "00006210",
-   "modalidad": "MR",
-   "estudios": 6
-  },
-  {
-   "renipress": "00006215",
-   "modalidad": "CR",
-   "estudios": 5
   },
   {
    "renipress": "00006210",
@@ -246,6 +246,11 @@
   {
    "renipress": "00006215",
    "modalidad": "DX",
+   "estudios": 2
+  },
+  {
+   "renipress": "00006210",
+   "modalidad": "RWV",
    "estudios": 2
   },
   {
@@ -325,7 +330,7 @@
    "renipress": "00006210",
    "tipo": "CR",
    "equipos": 1,
-   "operativos": 1
+   "operativos": 0
   },
   {
    "renipress": "00006210",
