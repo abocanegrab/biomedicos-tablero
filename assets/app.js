@@ -95,8 +95,8 @@ function construir(d) {
   hosp.forEach(h => {
     h.tipos = ORDEN.filter(g => h.porTipo.has(g)).map(g => h.porTipo.get(g));
     h.sin = Math.max(0, h.equipos - h.senal);
-    h.atiende = h.pacs && h.estudios > 0;
-    h.nivel = (!h.atiende || (h.equipos > 0 && h.senal === 0)) ? "rojo" : h.sin > 0 ? "ambar" : "verde";
+    h.atiende = h.estudios > 0;              // registró estudios hoy
+    h.nivel = (!h.pacs || !h.atiende || (h.equipos > 0 && h.senal === 0)) ? "rojo" : h.sin > 0 ? "ambar" : "verde";
     h.estado = !h.pacs ? "Sin conexión con su servidor de imágenes"
       : h.estudios === 0 ? "Sin estudios hoy"
       : h.equipos > 0 && h.senal === 0 ? "Ningún equipo en línea"
@@ -130,7 +130,13 @@ function construir(d) {
 /* Lo que alguien tendría que mirar hoy. Tres cosas como máximo. */
 function paraRevisar(m) {
   const xs = [];
-  const sinEstudios = m.hosp.filter(h => !h.atiende);
+  const sinPacs = m.hosp.filter(h => !h.pacs);
+  if (sinPacs.length) xs.push({
+    nivel: "rojo", t: listar(sinPacs.map(h => h.corto)),
+    s: `Sin conexión con su servidor de imágenes · ${pl(suma(sinPacs, h => h.estudios), "estudio", "estudios")} hasta el corte`,
+    ids: sinPacs.map(h => h.id) });
+
+  const sinEstudios = m.hosp.filter(h => h.pacs && !h.atiende);
   if (sinEstudios.length) xs.push({
     nivel: "rojo", t: listar(sinEstudios.map(h => h.corto)),
     s: sinEstudios.length === 1 ? "No registra estudios hoy" : "No registran estudios hoy",
@@ -144,13 +150,13 @@ function paraRevisar(m) {
       ids: [...hs] });
   }
 
-  const hospCero = m.hosp.filter(h => h.atiende && h.equipos > 0 && h.senal === 0);
+  const hospCero = m.hosp.filter(h => h.pacs && h.atiende && h.equipos > 0 && h.senal === 0);
   if (hospCero.length) xs.push({
     nivel: "rojo", t: listar(hospCero.map(h => h.corto)),
     s: `${hospCero.length === 1 ? "Atiende" : "Atienden"}, pero ningún equipo en línea · ${pl(suma(hospCero, h => h.equipos), "equipo", "equipos")}`,
     ids: hospCero.map(h => h.id) });
 
-  const peor = m.hosp.filter(h => h.atiende && h.senal > 0 && h.sin > 0).sort((a, b) => b.sin - a.sin)[0];
+  const peor = m.hosp.filter(h => h.pacs && h.atiende && h.senal > 0 && h.sin > 0).sort((a, b) => b.sin - a.sin)[0];
   if (peor) xs.push({ nivel: "ambar", t: peor.corto,
     s: `${num(peor.sin)} de ${pl(peor.equipos, "equipo", "equipos")} sin señal`, ids: [peor.id] });
 
