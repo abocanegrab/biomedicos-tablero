@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-09T20:59:30+0000",
+ "actualizado": "2026-12-09T21:13:30+0000",
  "hospitales": [
   {
    "renipress": "00007633",
@@ -10,8 +10,8 @@
    "operativos": 2,
    "alertados": 3,
    "pacs_ok": true,
-   "estudios_hoy": 127,
-   "imagenes_hoy": 29340
+   "estudios_hoy": 129,
+   "imagenes_hoy": 30617
   },
   {
    "renipress": "00006210",
@@ -22,8 +22,8 @@
    "operativos": 1,
    "alertados": 4,
    "pacs_ok": true,
-   "estudios_hoy": 122,
-   "imagenes_hoy": 40746
+   "estudios_hoy": 124,
+   "imagenes_hoy": 41434
   },
   {
    "renipress": "00006206",
@@ -34,8 +34,8 @@
    "operativos": 2,
    "alertados": 1,
    "pacs_ok": true,
-   "estudios_hoy": 91,
-   "imagenes_hoy": 17403
+   "estudios_hoy": 96,
+   "imagenes_hoy": 17785
   },
   {
    "renipress": "00005987",
@@ -46,8 +46,8 @@
    "operativos": 0,
    "alertados": 3,
    "pacs_ok": true,
-   "estudios_hoy": 87,
-   "imagenes_hoy": 19347
+   "estudios_hoy": 88,
+   "imagenes_hoy": 19349
   },
   {
    "renipress": "00033381",
@@ -59,7 +59,7 @@
    "alertados": 2,
    "pacs_ok": true,
    "estudios_hoy": 85,
-   "imagenes_hoy": 25555
+   "imagenes_hoy": 25759
   },
   {
    "renipress": "00005946",
@@ -71,7 +71,7 @@
    "alertados": 2,
    "pacs_ok": true,
    "estudios_hoy": 73,
-   "imagenes_hoy": 5464
+   "imagenes_hoy": 5465
   },
   {
    "renipress": "00006207",
@@ -118,25 +118,25 @@
    "operativos": 1,
    "alertados": 1,
    "pacs_ok": true,
-   "estudios_hoy": 8,
-   "imagenes_hoy": 17
+   "estudios_hoy": 10,
+   "imagenes_hoy": 20
   }
  ],
  "modalidades": [
   {
    "renipress": "00006210",
    "modalidad": "CT",
-   "estudios": 78
+   "estudios": 80
   },
   {
    "renipress": "00005987",
    "modalidad": "CR",
-   "estudios": 77
+   "estudios": 78
   },
   {
    "renipress": "00007633",
    "modalidad": "DX",
-   "estudios": 76
+   "estudios": 77
   },
   {
    "renipress": "00033381",
@@ -151,7 +151,7 @@
   {
    "renipress": "00006206",
    "modalidad": "DX",
-   "estudios": 48
+   "estudios": 53
   },
   {
    "renipress": "00005617",
@@ -176,7 +176,7 @@
   {
    "renipress": "00007633",
    "modalidad": "CT",
-   "estudios": 22
+   "estudios": 23
   },
   {
    "renipress": "00006210",
@@ -204,6 +204,11 @@
    "estudios": 15
   },
   {
+   "renipress": "00005883",
+   "modalidad": "DX",
+   "estudios": 10
+  },
+  {
    "renipress": "00005987",
    "modalidad": "CT",
    "estudios": 10
@@ -216,11 +221,6 @@
   {
    "renipress": "00006215",
    "modalidad": "CR",
-   "estudios": 8
-  },
-  {
-   "renipress": "00005883",
-   "modalidad": "DX",
    "estudios": 8
   },
   {

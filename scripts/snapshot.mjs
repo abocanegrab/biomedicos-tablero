@@ -63,6 +63,7 @@ const ahora = {};
 const celda = g => (ahora[g] ??= { eq: 0, op: 0, est: 0 });
 for (const t of d.tipos || []) { const c = celda(grupoDe(t.tipo)); c.eq += t.equipos || 0; c.op += t.operativos || 0; }
 for (const m of d.modalidades || []) celda(grupoDe(m.modalidad)).est += m.estudios || 0;
+ahora.TODO = { eq: punto.eq, op: punto.op, est: punto.est };   // total, con las mismas sumas que usa la pantalla
 
 const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date(ms(d.actualizado)));
 let diario = [];

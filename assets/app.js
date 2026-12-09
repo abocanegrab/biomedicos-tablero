@@ -47,6 +47,7 @@ const DIBUJO = {
   US: '<path d="M12 4L4.6 16.8a15 15 0 0 0 14.8 0z"/><path d="M8.4 12.6a8 8 0 0 0 7.2 0"/>',
   MG: '<path d="M8 3.5v17M5 20.5h8.5M8 7h8.5v3.4H8M8 14.2h8.5"/>',
   OT: '<rect x="5" y="5" width="14" height="14" rx="3"/>',
+  TODO: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
 };
 const dibujo = g => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DIBUJO[g] || DIBUJO.OT}</svg>`;
 const puntos = (con, total) => `<span class="pts" aria-hidden="true">${
@@ -110,7 +111,7 @@ function construir(d) {
   const tipos = ORDEN.map(g => {
     const con = hosp.filter(h => h.porTipo.get(g)?.equipos > 0);
     const unidades = [];
-    con.forEach(h => { const c = h.porTipo.get(g); for (let k = 0; k < c.equipos; k++) unidades.push({ h, on: k < c.senal }); });
+    con.forEach(h => { const c = h.porTipo.get(g); for (let k = 0; k < c.equipos; k++) unidades.push({ h, g, on: k < c.senal }); });
     unidades.sort((a, b) => b.on - a.on);
     return { g, nombre: TIPO[g], unidades,
              equipos: unidades.length, senal: unidades.filter(u => u.on).length,
@@ -231,17 +232,66 @@ function pintarLista(m) {
       </button>`).join("")}`;
 }
 
+/* Dos columnas gruesas: mes anterior y este mes. `tope` es el valor que llena la columna. */
+function columnas(clase, titulo, antes, ahora, tope, c) {
+  const f = v => (tope > 0 ? Math.max(0, Math.min(1, v / tope)) * 100 : 0).toFixed(1);
+  const dif = ahora - antes, pct = clase === "es" && antes > 0;
+  const pildora = dif === 0 ? '<span class="g-d igual">igual</span>'
+    : `<span class="g-d${clase === "eq" ? (dif > 0 ? " sube" : " baja") : ""}">${dif > 0 ? "+" : "−"}${pct ? `${Math.abs(Math.round(dif / antes * 100))} %` : num(Math.abs(dif))}</span>`;
+  const detalle = clase === "eq" ? ` de ${num(tope)} equipos en línea, en promedio` : " estudios por día, en promedio";
+  const col = (cls, corto, largo, v) => `
+    <div class="col ${cls}" data-tip="${esc(largo)}: ${num(v)}${detalle}">
+      <div class="col-p${clase === "eq" ? " pista" : ""}"><b style="bottom:calc(${f(v)}% + .35rem)">${num(v)}</b><i style="height:${f(v)}%"></i></div>
+      <span>${esc(corto)}</span>
+    </div>`;
+  return `<div class="g ${clase}">
+      <div class="g-t"><span>${titulo}</span>${pildora}</div>
+      <div class="g-c">${col("ant", c.nAnt, c.lAnt, antes)}${col("act", c.nAct, c.lAct, ahora)}</div>
+    </div>`;
+}
+
 function pintarTipos(m) {
-  const max = Math.max(1, ...m.tipos.map(t => t.estudios));
-  $("#tipos").innerHTML = m.tipos.map(t => `
-    <article class="tipo${t.senal === 0 ? " cero" : ""}">
-      <div class="t-cab"><span class="t-i">${dibujo(t.g)}</span><h3>${esc(t.nombre)}</h3>
-        <div class="t-n">${num(t.senal)}<small>de ${num(t.equipos)} en línea</small></div></div>
-      <div class="t-u">${t.unidades.map(u =>
-        `<i class="u${u.on ? " on" : ""}" data-h="${esc(u.h.id)}" data-tip="${esc(u.h.corto)} · ${u.on ? "en línea" : "sin señal"}">${dibujo(t.g)}</i>`).join("")}</div>
-      <div class="t-e"><b>${num(t.estudios)}</b>${t.estudios === 1 ? "estudio" : "estudios"} hoy
-        <span class="bar"><i style="width:${(t.estudios / max * 100).toFixed(1)}%"></i></span></div>
-    </article>`).join("");
+  const c = comparacion();
+  const r = v => Math.round(v || 0);
+  const todos = { g: "TODO", nombre: "Todos los equipos", equipos: m.equipos, senal: m.senal, estudios: m.estudios,
+                  unidades: m.tipos.flatMap(t => t.unidades).sort((a, b) => b.on - a.on) };
+  const meses = t => {
+    if (!c) return null;
+    if (t.g === "TODO") {
+      const gs = Object.keys(c.act.tipos).filter(g => g !== "TODO");
+      const tot = (mes, k) => mes.tipos.TODO ? mes.tipos.TODO[k] : suma(gs, g => mes.tipos[g]?.[k] || 0);
+      return { eq: tot(c.act, "eq"), eA: r(tot(c.ant, "enLinea")), eC: r(tot(c.act, "enLinea")), sA: r(tot(c.ant, "estDia")), sC: r(tot(c.act, "estDia")) };
+    }
+    const a = c.ant.tipos[t.g], x = c.act.tipos[t.g];
+    if (!a || !x) return null;
+    return { eq: x.eq, eA: r(a.enLinea), eC: r(x.enLinea), sA: r(a.estDia), sC: r(x.estDia) };
+  };
+
+  const tarjeta = t => {
+    const k = meses(t);
+    return `
+    <article class="tipo${t.senal === 0 ? " cero" : ""}${k ? "" : " solo"}">
+      <div class="t-dat">
+        <div class="t-cab"><span class="t-i">${dibujo(t.g)}</span><h3>${esc(t.nombre)}</h3></div>
+        <div class="t-n">${num(t.senal)}<small>de ${num(t.equipos)} en línea</small></div>
+        <div class="t-u${t.g === "TODO" ? " chicos" : ""}">${t.unidades.map(u =>
+          `<i class="${t.g === "TODO" ? "pt" : "u"}${u.on ? " on" : ""}" data-h="${esc(u.h.id)}" data-tip="${esc(u.h.corto)} · ${esc(TIPO[u.g])} · ${u.on ? "en línea" : "sin señal"}">${t.g === "TODO" ? "" : dibujo(u.g)}</i>`).join("")}</div>
+        <div class="t-e"><b>${num(t.estudios)}</b>${t.estudios === 1 ? "estudio" : "estudios"} hoy</div>
+      </div>
+      ${k ? `<div class="t-gra">
+        ${columnas("eq", "Equipos en línea", k.eA, k.eC, k.eq, c)}
+        ${columnas("es", "Estudios por día", k.sA, k.sC, Math.max(k.sA, k.sC), c)}
+      </div>` : ""}
+    </article>`;
+  };
+
+  const sub = c
+    ? `<span class="t-sub">Hoy, y promedio de ${esc(c.lAnt)} frente a ${esc(c.lAct)}${c.alcance ? ` (${c.alcance})` : ""}</span>
+       ${c.simulado ? `<span class="m-ej">Ejemplo: los datos de ${esc(c.lAnt)} son simulados. El registro real empezó el ${c.act.desde} de ${esc(c.lAct)}.</span>` : ""}`
+    : "";
+  $("#tipos").innerHTML = `
+    <div class="t-top"><h2>Equipos por tipo</h2>${sub}</div>
+    <div class="t-g">${[...m.tipos, todos].map(tarjeta).join("")}</div>`;
 }
 
 /* ---------- Mapa ---------- */
@@ -373,7 +423,7 @@ function resumenMes(clave, hoy) {
   const completos = dias.filter(x => x.d !== hoy);
   const paraEstudios = completos.length ? completos : dias;
   const tipos = {};
-  ORDEN.forEach(g => {
+  [...ORDEN, "TODO"].forEach(g => {
     const con = dias.filter(x => x.tipos?.[g]);
     if (!con.length) return;
     const ce = paraEstudios.filter(x => x.tipos?.[g]);
@@ -384,67 +434,18 @@ function resumenMes(clave, hoy) {
   return { clave, tipos, dias: dias.length, desde: Number(dias[0].d.slice(8)), hasta: Number(dias.at(-1).d.slice(8)) };
 }
 
-function pintarMeses() {
-  const sec = $("#meses");
-  if (!M?.fecha || !DIARIO) { sec.hidden = true; return; }
+/* Los dos meses a comparar, o null si todavía no hay con qué. */
+function comparacion() {
+  if (!M?.fecha || !DIARIO) return null;
   const hoy = claveDia(M.fecha), cAct = hoy.slice(0, 7), cAnt = mesPrevio(cAct);
   const act = resumenMes(cAct, hoy);
-  if (!act) { sec.hidden = true; return; }
+  if (!act) return null;
   let ant = resumenMes(cAnt, hoy), simulado = false;
   if (!ant && EJEMPLO?.mes === cAnt && EJEMPLO.tipos) { ant = { clave: cAnt, tipos: EJEMPLO.tipos }; simulado = true; }
-
-  const nAnt = nombreMes(cAnt), nAct = nombreMes(cAct);
-  const alcance = act.dias === 1 ? `solo el día ${act.desde}` : act.desde > 1 ? `desde el día ${act.desde}` : "";
-  const tipos = M.tipos.filter(t => act.tipos[t.g]);
-  const r = v => Math.round(v || 0);
-  const maxEst = Math.max(1, ...tipos.flatMap(t => [act.tipos[t.g].estDia, ant?.tipos[t.g]?.estDia || 0]));
-
-  const fila = (cls, mes, valor, ancho, sufijo) => `
-    <div class="m-f ${cls}"><span class="m-mes">${esc(mes)}</span>
-      <span class="bar"><i style="width:${Math.max(0, Math.min(100, ancho)).toFixed(1)}%"></i></span>
-      <b>${num(valor)}</b>${sufijo ? `<small>${sufijo}</small>` : ""}</div>`;
-  const cambio = (antes, ahora, comoPct) => {
-    if (antes == null) return "";
-    const dif = ahora - antes;
-    if (dif === 0) return `<span class="m-d igual">= igual</span>`;
-    const txt = comoPct && antes > 0 ? `${Math.abs(Math.round(dif / antes * 100))} %` : num(Math.abs(dif));
-    return `<span class="m-d ${dif > 0 ? "sube" : "baja"}${comoPct ? " neutro" : ""}">${dif > 0 ? "▲" : "▼"} ${dif > 0 ? "+" : "−"}${txt}</span>`;
-  };
-
-  const columnas = tipos.map(t => {
-    const c = act.tipos[t.g], a = ant?.tipos[t.g] || null;
-    const eC = r(c.enLinea), eA = a ? r(a.enLinea) : null, sC = r(c.estDia), sA = a ? r(a.estDia) : null;
-    return `
-      <article class="mes">
-        <h3><span class="m-i">${dibujo(t.g)}</span>${esc(t.nombre)}</h3>
-        <div class="m-b">
-          <div class="m-e"><span>Equipos en línea</span>${cambio(eA, eC, false)}</div>
-          ${a ? fila("ant", nAnt, eA, a.eq ? eA / a.eq * 100 : 0, `de ${num(a.eq)}`) : ""}
-          ${fila("act eq", nAct, eC, c.eq ? eC / c.eq * 100 : 0, `de ${num(c.eq)}`)}
-        </div>
-        <div class="m-b">
-          <div class="m-e"><span>Estudios por día</span>${cambio(sA, sC, true)}</div>
-          ${a ? fila("ant", nAnt, sA, sA / maxEst * 100, "") : ""}
-          ${fila("act", nAct, sC, sC / maxEst * 100, "")}
-        </div>
-      </article>`;
-  }).join("");
-
-  const tot = (m, k) => r(suma(tipos, t => m.tipos[t.g]?.[k] || 0));
-  const eqTot = suma(tipos, t => act.tipos[t.g].eq);
-  const total = ant
-    ? `<span class="m-tot">Total · equipos en línea <b>${num(tot(ant, "enLinea"))} → ${num(tot(act, "enLinea"))}</b> de ${num(eqTot)} · estudios por día <b>${num(tot(ant, "estDia"))} → ${num(tot(act, "estDia"))}</b></span>`
-    : `<span class="m-tot">Aún no hay capturas de ${esc(nombreMes(cAnt, true))} para comparar</span>`;
-
-  sec.hidden = false;
-  sec.innerHTML = `
-    <div class="m-cab">
-      <h2>Mes anterior y este mes</h2>
-      <span class="m-ley">${ant ? `<i class="ant"></i>${esc(nombreMes(cAnt, true))}` : ""}<i class="act"></i>${esc(nombreMes(cAct, true))}${alcance ? ` (${alcance})` : ""}</span>
-      ${simulado ? `<span class="m-ej">Ejemplo: los datos de ${esc(nombreMes(cAnt, true))} son simulados. El registro real empezó el ${act.desde} de ${esc(nombreMes(cAct, true))}.</span>` : ""}
-      ${total}
-    </div>
-    <div class="m-g">${columnas}</div>`;
+  if (!ant) return null;
+  return { act, ant, simulado,
+           nAnt: nombreMes(cAnt), nAct: nombreMes(cAct), lAnt: nombreMes(cAnt, true), lAct: nombreMes(cAct, true),
+           alcance: act.dias === 1 ? `solo el día ${act.desde}` : act.desde > 1 ? `desde el día ${act.desde}` : "" };
 }
 
 async function leerOpcional(url) {
@@ -457,7 +458,7 @@ function pintar(d) {
   M = construir(d);
   FIJO = null; PASO = null;
   if (!M.hosp.length) { $("#hoy").innerHTML = '<p class="vacio">La fuente no trae hospitales.</p>'; return; }
-  pintarVivo(); pintarHoy(M); pintarLista(M); pintarTipos(M); pintarMapa(M); pintarMeses();
+  pintarVivo(); pintarHoy(M); pintarLista(M); pintarTipos(M); pintarMapa(M);
 }
 
 /* ------------------------------------------------------------------

@@ -7,6 +7,7 @@
   "CT": { "eq": 3, "enLinea": 3, "estDia": 188 },
   "MR": { "eq": 3, "enLinea": 1, "estDia": 21 },
   "US": { "eq": 7, "enLinea": 0, "estDia": 9 },
-  "MG": { "eq": 7, "enLinea": 0, "estDia": 0 }
+  "MG": { "eq": 7, "enLinea": 0, "estDia": 0 },
+  "TODO": { "eq": 40, "enLinea": 10, "estDia": 670 }
  }
 }

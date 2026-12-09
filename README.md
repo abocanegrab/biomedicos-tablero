@@ -11,9 +11,9 @@ Mantiene la estructura del tablero oficial (cifras, mapa, hospitales y equipos p
 - **Para revisar**: como máximo tres asuntos, los que alguien tendría que mirar hoy.
 - **Mapa**: cada hospital es un aro que muestra cuántos de sus equipos están en línea.
 - **Hospitales**: un punto por equipo (encendido si está en línea) y los estudios del día; primero los que tienen más problemas.
-- **Equipos por tipo**: cada equipo dibujado como un ícono encendido o apagado.
+- **Equipos por tipo**: una tarjeta por tipo (y una del total), mitad datos de hoy (cada equipo dibujado como un ícono encendido o apagado) y mitad gráfico que compara el mes anterior con el actual.
 - Al tocar un hospital se abre su detalle por tipo de equipo.
-- **Mes anterior y este mes**: por tipo de equipo, cuántos equipos estuvieron en línea en promedio y cuántos estudios se hicieron por día.
+- La comparación entre meses muestra, por tipo, cuántos equipos estuvieron en línea en promedio y cuántos estudios se hicieron por día.
 - Solo dos estados por equipo: **en línea** (transmite al sistema) y **sin señal** (no transmite).
 
 ## Cómo obtiene los datos
