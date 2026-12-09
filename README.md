@@ -13,6 +13,7 @@ Mantiene la estructura del tablero oficial (cifras, mapa, hospitales y equipos p
 - **Hospitales**: un punto por equipo (encendido si está en línea) y los estudios del día; primero los que tienen más problemas.
 - **Equipos por tipo**: cada equipo dibujado como un ícono encendido o apagado.
 - Al tocar un hospital se abre su detalle por tipo de equipo.
+- **Mes anterior y este mes**: por tipo de equipo, cuántos equipos estuvieron en línea en promedio y cuántos estudios se hicieron por día.
 - Solo dos estados por equipo: **en línea** (transmite al sistema) y **sin señal** (no transmite).
 
 ## Cómo obtiene los datos
@@ -22,6 +23,9 @@ página en otro dominio no puede leerlo desde el navegador. Por eso:
 
 - `scripts/snapshot.mjs` toma una captura y la guarda en `data/estado.json`, y agrega un renglón a
   `data/historial.json` (el servicio original no tiene historial; aquí se va acumulando).
+- El mismo script guarda en `data/diario.json` un renglón por día y por tipo de equipo; de ahí sale la
+  comparación entre meses. Mientras no haya capturas reales del mes anterior se usa
+  `data/mes-anterior-ejemplo.json`, y la pantalla lo indica como ejemplo.
 - `.github/workflows/captura.yml` ejecuta ese script cada 15 minutos y guarda los cambios.
 - La página lee `data/estado.json` y se refresca sola cada minuto.
 

@@ -15,6 +15,7 @@
   --rojo-suave: rgba(255, 95, 87, .1);
   --off: #4b515d;
   --barra: #d9dde4;
+  --ant: #646b79;
   --lado: 2rem;
 }
 
@@ -152,6 +153,42 @@ h1, h2, h3 { font-weight: inherit; font-size: inherit; }
 .t-e b { color: var(--tinta); font-size: 1.15rem; font-weight: 700; margin-right: .3rem; }
 .t-e .bar i { margin-left: 0; }
 
+/* ---------- Mes anterior y este mes ---------- */
+.meses { border-top: 1px solid var(--linea-2); padding-bottom: 1.2rem; }
+.m-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.6rem; padding: 1.1rem var(--lado) .2rem; }
+.m-cab h2 { font-size: .78rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta); }
+.m-ley { display: inline-flex; align-items: center; gap: .45rem; font-size: .88rem; color: var(--tinta-2); }
+.m-ley i { width: .9rem; height: .5rem; border-radius: .15rem; background: var(--ant); }
+.m-ley i.act { background: var(--barra); margin-left: .9rem; }
+.m-ley i:first-child { margin-left: 0; }
+.m-ej { font-size: .82rem; font-weight: 600; color: var(--ambar); border: 1px solid rgba(255, 181, 69, .45); border-radius: 2rem; padding: .18rem .75rem; }
+.m-tot { margin-left: auto; font-size: .9rem; color: var(--tinta-2); }
+.m-tot b { color: var(--tinta); font-weight: 700; }
+.m-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.mes { padding: .9rem 1.6rem 1rem; border-left: 1px solid var(--linea); min-width: 0; }
+.mes:first-child { border-left: 0; padding-left: var(--lado); }
+.mes:last-child { padding-right: var(--lado); }
+.mes h3 { display: flex; align-items: center; gap: .55rem; font-size: 1.05rem; font-weight: 700; }
+.m-i { display: grid; place-items: center; color: var(--tinta-2); }
+.m-i svg { width: 1.25rem; height: 1.25rem; }
+.m-b { margin-top: .95rem; }
+.m-e { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; font-size: .8rem; color: var(--tinta-2); margin-bottom: .35rem; }
+.m-d { font-size: .92rem; font-weight: 700; white-space: nowrap; }
+.m-d.sube { color: var(--on); }
+.m-d.baja { color: var(--rojo); }
+.m-d.neutro, .m-d.igual { color: var(--tinta); }
+.m-d.igual { font-weight: 600; color: var(--tinta-2); }
+.m-f { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) 2.6rem 2.7rem; align-items: center; gap: .55rem; height: 1.55rem; }
+.m-mes { font-size: .82rem; color: var(--tinta-3); }
+.m-f .bar { height: .5rem; margin-top: 0; background: rgba(255, 255, 255, .07); }
+.m-f .bar i { margin-left: 0; background: var(--ant); }
+.m-f b { text-align: right; font-size: 1.05rem; font-weight: 700; color: var(--tinta-2); }
+.m-f small { font-size: .8rem; color: var(--tinta-3); white-space: nowrap; }
+.m-f.act .m-mes { color: var(--tinta-2); }
+.m-f.act b { color: var(--tinta); font-size: 1.2rem; }
+.m-f.act .bar i { background: var(--barra); }
+.m-f.act.eq .bar i { background: var(--on); }
+
 /* ---------- Pie ---------- */
 .pie { display: flex; flex-wrap: wrap; gap: .5rem 2rem; justify-content: space-between; padding: .75rem var(--lado); border-top: 1px solid var(--linea); font-size: .8rem; color: var(--tinta-3); }
 .ley { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; }
@@ -201,6 +238,10 @@ h1, h2, h3 { font-weight: inherit; font-size: inherit; }
   .lista { padding-left: var(--lado); grid-auto-rows: minmax(3rem, auto); }
   .tipos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tipo { border-top: 1px solid var(--linea); }
+  .m-g { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mes { border-top: 1px solid var(--linea); margin-top: .6rem; }
+  .mes:nth-child(3n + 1) { border-left: 0; padding-left: var(--lado); }
+  .m-tot { margin-left: 0; }
   .tipo:nth-child(3n + 1) { border-left: 0; padding-left: var(--lado); }
 }
 @media (max-width: 680px) {
@@ -221,6 +262,8 @@ h1, h2, h3 { font-weight: inherit; font-size: inherit; }
   .f-e .bar { display: none; }
   .tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .t-cab { flex-wrap: wrap; }
+  .m-g { grid-template-columns: 1fr; }
+  .mes { border-left: 0; padding: .9rem var(--lado) 1rem; }
   .t-cab .t-n { flex-basis: 100%; margin-top: .3rem; }
   .tipo { padding: 1rem var(--lado); }
   .tipo:nth-child(3n + 1) { border-left: 1px solid var(--linea); }

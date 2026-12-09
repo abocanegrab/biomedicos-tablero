@@ -1,0 +1,12 @@
+{
+ "ejemplo": true,
+ "nota": "Valores simulados para mostrar la comparación. Se dejan de usar en cuanto data/diario.json tenga capturas reales del mes anterior.",
+ "mes": "2026-11",
+ "tipos": {
+  "RX": { "eq": 20, "enLinea": 6, "estDia": 452 },
+  "CT": { "eq": 3, "enLinea": 3, "estDia": 188 },
+  "MR": { "eq": 3, "enLinea": 1, "estDia": 21 },
+  "US": { "eq": 7, "enLinea": 0, "estDia": 9 },
+  "MG": { "eq": 7, "enLinea": 0, "estDia": 0 }
+ }
+}

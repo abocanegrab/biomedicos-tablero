@@ -6,6 +6,9 @@
   <meta name="robots" content="noindex">
   <!-- De dónde se leen los datos. Si la página se aloja junto al servicio real, cambiar a "api/estado". -->
   <meta name="fuente-datos" content="data/estado.json">
+  <!-- Resumen diario que acumula scripts/snapshot.mjs, y un mes anterior de ejemplo mientras no haya uno real. -->
+  <meta name="fuente-diario" content="data/diario.json">
+  <meta name="fuente-mes-ejemplo" content="data/mes-anterior-ejemplo.json">
   <title>Monitoreo de equipos biomédicos — Torre de Control (prototipo)</title>
   <link rel="icon" href="assets/logo-minsa.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,6 +46,8 @@
       <div class="nota">Prototipo, no es el tablero oficial · Fuente: PACS de los establecimientos</div>
     </footer>
   </div>
+
+  <section class="meses" id="meses" aria-label="Comparación entre el mes anterior y este mes" hidden></section>
 
   <dialog id="detalle" class="cajon" aria-label="Detalle del hospital"></dialog>
   <div id="tip" class="tip" hidden></div>

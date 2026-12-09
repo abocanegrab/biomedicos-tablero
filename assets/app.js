@@ -5,6 +5,8 @@
 ------------------------------------------------------------------ */
 const meta = n => document.querySelector(`meta[name="${n}"]`)?.content || "";
 const FUENTE = meta("fuente-datos") || "data/estado.json";
+const FUENTE_DIARIO = meta("fuente-diario");
+const FUENTE_EJEMPLO = meta("fuente-mes-ejemplo");
 const REFRESCO_MS = 60_000;      // cada cuánto se vuelve a leer la fuente
 const VIGENCIA_MIN = 45;         // pasado este tiempo se avisa que el dato es antiguo
 const ZONA = "America/Lima";
@@ -352,11 +354,110 @@ function pintarMapa(m) {
   aplicarFoco();
 }
 
+/* ------------------------------------------------------------------
+   Mes anterior y este mes, por tipo de equipo.
+   Sale del resumen diario que va guardando scripts/snapshot.mjs:
+     - equipos en línea: promedio de todas las capturas del mes
+     - estudios por día: promedio de los días del mes (el día en curso
+       solo cuenta si todavía no hay ningún día completo)
+------------------------------------------------------------------ */
+let DIARIO = null, EJEMPLO = null;
+const claveDia = d => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(d);
+const mesPrevio = clave => { const [a, m] = clave.split("-").map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`; };
+const nombreMes = (clave, largo) => { const [a, m] = clave.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, 15)).toLocaleDateString("es-PE", { month: largo ? "long" : "short", timeZone: "UTC" }).replace(".", "").toLowerCase(); };
+
+function resumenMes(clave, hoy) {
+  const dias = (DIARIO || []).filter(x => String(x.d).startsWith(clave) && x.n > 0).sort((a, b) => a.d.localeCompare(b.d));
+  if (!dias.length) return null;
+  const completos = dias.filter(x => x.d !== hoy);
+  const paraEstudios = completos.length ? completos : dias;
+  const tipos = {};
+  ORDEN.forEach(g => {
+    const con = dias.filter(x => x.tipos?.[g]);
+    if (!con.length) return;
+    const ce = paraEstudios.filter(x => x.tipos?.[g]);
+    tipos[g] = { eq: con.at(-1).tipos[g].eq,
+                 enLinea: suma(con, x => x.tipos[g].op) / suma(con, x => x.n),
+                 estDia: ce.length ? suma(ce, x => x.tipos[g].est) / ce.length : 0 };
+  });
+  return { clave, tipos, dias: dias.length, desde: Number(dias[0].d.slice(8)), hasta: Number(dias.at(-1).d.slice(8)) };
+}
+
+function pintarMeses() {
+  const sec = $("#meses");
+  if (!M?.fecha || !DIARIO) { sec.hidden = true; return; }
+  const hoy = claveDia(M.fecha), cAct = hoy.slice(0, 7), cAnt = mesPrevio(cAct);
+  const act = resumenMes(cAct, hoy);
+  if (!act) { sec.hidden = true; return; }
+  let ant = resumenMes(cAnt, hoy), simulado = false;
+  if (!ant && EJEMPLO?.mes === cAnt && EJEMPLO.tipos) { ant = { clave: cAnt, tipos: EJEMPLO.tipos }; simulado = true; }
+
+  const nAnt = nombreMes(cAnt), nAct = nombreMes(cAct);
+  const alcance = act.dias === 1 ? `solo el día ${act.desde}` : act.desde > 1 ? `desde el día ${act.desde}` : "";
+  const tipos = M.tipos.filter(t => act.tipos[t.g]);
+  const r = v => Math.round(v || 0);
+  const maxEst = Math.max(1, ...tipos.flatMap(t => [act.tipos[t.g].estDia, ant?.tipos[t.g]?.estDia || 0]));
+
+  const fila = (cls, mes, valor, ancho, sufijo) => `
+    <div class="m-f ${cls}"><span class="m-mes">${esc(mes)}</span>
+      <span class="bar"><i style="width:${Math.max(0, Math.min(100, ancho)).toFixed(1)}%"></i></span>
+      <b>${num(valor)}</b>${sufijo ? `<small>${sufijo}</small>` : ""}</div>`;
+  const cambio = (antes, ahora, comoPct) => {
+    if (antes == null) return "";
+    const dif = ahora - antes;
+    if (dif === 0) return `<span class="m-d igual">= igual</span>`;
+    const txt = comoPct && antes > 0 ? `${Math.abs(Math.round(dif / antes * 100))} %` : num(Math.abs(dif));
+    return `<span class="m-d ${dif > 0 ? "sube" : "baja"}${comoPct ? " neutro" : ""}">${dif > 0 ? "▲" : "▼"} ${dif > 0 ? "+" : "−"}${txt}</span>`;
+  };
+
+  const columnas = tipos.map(t => {
+    const c = act.tipos[t.g], a = ant?.tipos[t.g] || null;
+    const eC = r(c.enLinea), eA = a ? r(a.enLinea) : null, sC = r(c.estDia), sA = a ? r(a.estDia) : null;
+    return `
+      <article class="mes">
+        <h3><span class="m-i">${dibujo(t.g)}</span>${esc(t.nombre)}</h3>
+        <div class="m-b">
+          <div class="m-e"><span>Equipos en línea</span>${cambio(eA, eC, false)}</div>
+          ${a ? fila("ant", nAnt, eA, a.eq ? eA / a.eq * 100 : 0, `de ${num(a.eq)}`) : ""}
+          ${fila("act eq", nAct, eC, c.eq ? eC / c.eq * 100 : 0, `de ${num(c.eq)}`)}
+        </div>
+        <div class="m-b">
+          <div class="m-e"><span>Estudios por día</span>${cambio(sA, sC, true)}</div>
+          ${a ? fila("ant", nAnt, sA, sA / maxEst * 100, "") : ""}
+          ${fila("act", nAct, sC, sC / maxEst * 100, "")}
+        </div>
+      </article>`;
+  }).join("");
+
+  const tot = (m, k) => r(suma(tipos, t => m.tipos[t.g]?.[k] || 0));
+  const eqTot = suma(tipos, t => act.tipos[t.g].eq);
+  const total = ant
+    ? `<span class="m-tot">Total · equipos en línea <b>${num(tot(ant, "enLinea"))} → ${num(tot(act, "enLinea"))}</b> de ${num(eqTot)} · estudios por día <b>${num(tot(ant, "estDia"))} → ${num(tot(act, "estDia"))}</b></span>`
+    : `<span class="m-tot">Aún no hay capturas de ${esc(nombreMes(cAnt, true))} para comparar</span>`;
+
+  sec.hidden = false;
+  sec.innerHTML = `
+    <div class="m-cab">
+      <h2>Mes anterior y este mes</h2>
+      <span class="m-ley">${ant ? `<i class="ant"></i>${esc(nombreMes(cAnt, true))}` : ""}<i class="act"></i>${esc(nombreMes(cAct, true))}${alcance ? ` (${alcance})` : ""}</span>
+      ${simulado ? `<span class="m-ej">Ejemplo: los datos de ${esc(nombreMes(cAnt, true))} son simulados. El registro real empezó el ${act.desde} de ${esc(nombreMes(cAct, true))}.</span>` : ""}
+      ${total}
+    </div>
+    <div class="m-g">${columnas}</div>`;
+}
+
+async function leerOpcional(url) {
+  if (!url) return null;
+  try { const r = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" }); return r.ok ? await r.json() : null; }
+  catch { return null; }
+}
+
 function pintar(d) {
   M = construir(d);
   FIJO = null; PASO = null;
   if (!M.hosp.length) { $("#hoy").innerHTML = '<p class="vacio">La fuente no trae hospitales.</p>'; return; }
-  pintarVivo(); pintarHoy(M); pintarLista(M); pintarTipos(M); pintarMapa(M);
+  pintarVivo(); pintarHoy(M); pintarLista(M); pintarTipos(M); pintarMapa(M); pintarMeses();
 }
 
 /* ------------------------------------------------------------------
@@ -450,6 +551,9 @@ async function refrescar() {
   try {
     const r = await fetch(`${FUENTE}${FUENTE.includes("?") ? "&" : "?"}t=${Date.now()}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const [diario, ejemplo] = await Promise.all([leerOpcional(FUENTE_DIARIO), EJEMPLO ? EJEMPLO : leerOpcional(FUENTE_EJEMPLO)]);
+    if (Array.isArray(diario)) DIARIO = diario;
+    if (ejemplo) EJEMPLO = ejemplo;
     pintar(await r.json());
   } catch (err) {
     console.error("No se pudo leer la fuente:", err);
